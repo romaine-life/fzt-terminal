@@ -287,7 +287,10 @@ func drawTree(c render.Canvas, s *core.State, cfg Config, w, startY, h int) {
 			ctx.TreeOffset = ctx.TreeCursor - treeSpace + 1
 		}
 	}
-	if ctx.TreeOffset < 0 {
+	// A list that fits is never scrolled: an offset left from when it was
+	// longer (a search that opened folders, then entering one) would hide
+	// its first rows behind empty ones at its end (ATC-225).
+	if ctx.TreeOffset < 0 || len(visible) <= treeSpace {
 		ctx.TreeOffset = 0
 	}
 

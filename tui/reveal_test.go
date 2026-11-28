@@ -94,3 +94,15 @@ func TestRevealPlacesTheMatch(t *testing.T) {
 		})
 	}
 }
+
+// A list that fits is drawn from its first row, whatever offset it was left
+// at when it was longer, so no empty rows show at its end (ATC-225).
+func TestAListThatFitsIsNotScrolled(t *testing.T) {
+	cfg := Config{Layout: "reverse", Tiered: true, TreeMode: true, DepthPenalty: 5, HidePalette: true}
+	s := NewTreeSession(revealItems(5, -1), cfg, 60, 20)
+	s.State().TopCtx().TreeOffset = 2
+	rows := listRows(t, core.StripANSI(s.Render().ANSI))
+	if rowOf(rows, "cmd-00") != 0 || s.State().TopCtx().TreeOffset != 0 {
+		t.Errorf("the list starts at row %d with offset %d, want cmd-00 first:\n%s", rowOf(rows, "cmd-00"), s.State().TopCtx().TreeOffset, strings.Join(rows, "\n"))
+	}
+}
