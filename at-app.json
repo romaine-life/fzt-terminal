@@ -7,7 +7,12 @@
         "fzt-windows-amd64.exe": "fzt.exe",
         "fzt-windows-amd64.dll": "fzt.dll"
       },
-      "entry": "fzt.exe"
+      "entry": "fzt.exe",
+      "registers": {
+        "logs": [
+          "%LOCALAPPDATA%\\fzt\\fzt.log"
+        ]
+      }
     }
   }
 }
