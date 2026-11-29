@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "product": "platform",
+  "apps": {
+    "fzt": {
+      "assets": {
+        "fzt-windows-amd64.exe": "fzt.exe",
+        "fzt-windows-amd64.dll": "fzt.dll"
+      },
+      "entry": "fzt.exe"
+    }
+  }
+}
