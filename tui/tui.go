@@ -525,6 +525,7 @@ func RunLoop(items []core.Item, cfg Config, setup func(*Live), onPick func(Pick,
 type Live struct {
 	screen tcell.Screen
 	abort  func() // menu goroutine only
+	input  func() // menu goroutine only
 }
 
 type liveEvent struct {
@@ -533,6 +534,7 @@ type liveEvent struct {
 	show   *liveView
 	ask    *liveAsk
 	abort  *func()
+	input  *func()
 	close  bool
 }
 
@@ -578,6 +580,12 @@ func (l *Live) Close() { l.post(liveEvent{close: true}) }
 // nothing). It is
 // how a frontend lets the user give up waiting on a command.
 func (l *Live) OnAbort(f func()) { l.post(liveEvent{abort: &f}) }
+
+// OnInput sets what runs on the menu's goroutine before it acts on a key or a
+// click (nil: nothing); keys dropped while it is frozen don't count. A frontend
+// learns from it that the person is using the menu again, so a result it shows
+// is no longer what they are looking at.
+func (l *Live) OnInput(f func()) { l.post(liveEvent{input: &f}) }
 
 // newLoopState builds the menu's state from items.
 func newLoopState(items []core.Item, cfg Config) (*core.State, []int) {
@@ -685,6 +693,9 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 				}
 				break
 			}
+			if live != nil && live.input != nil {
+				live.input()
+			}
 			// Shortcuts: Shift+letter (capitals) or Alt+letter bypass search input
 			if action, handled := handleShortcut(s, ev, cfg, searchCols); handled {
 				if pick, ok := endingPick(action, core.ActionResult{}); ok && end(pick) {
@@ -767,6 +778,8 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 					s.SetPromptText(asking.text, asking.selected)
 				case e.abort != nil:
 					live.abort = *e.abort
+				case e.input != nil:
+					live.input = *e.input
 				case e.close:
 					return
 				}
@@ -777,6 +790,9 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 			}
 			btn := ev.Buttons()
 			_, y := ev.Position()
+			if btn&(tcell.Button1|tcell.WheelUp|tcell.WheelDown) != 0 && live != nil && live.input != nil {
+				live.input()
+			}
 			var r core.ActionResult
 			switch {
 			case btn&tcell.Button1 != 0:

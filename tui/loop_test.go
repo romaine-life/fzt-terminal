@@ -390,3 +390,24 @@ func TestLoopCtrlCAbortsTheWaitThenQuits(t *testing.T) {
 		t.Fatalf("Ctrl+C in Ask = %+v, want cancel", p)
 	}
 }
+
+// OnInput hears each key the menu acts on, not those it drops while frozen (ATT-45).
+func TestOnInputHearsKeysTheMenuActsOn(t *testing.T) {
+	h := startLoop(t, loopYAML, loopCfg())
+	inputs := make(chan struct{}, 16)
+	h.live.OnInput(func() { inputs <- struct{}{} })
+	h.keys("l")
+	select {
+	case <-inputs:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a key didn't reach OnInput")
+	}
+	h.live.Update(func(s *core.State) { s.Freeze() })
+	h.keys("i")
+	h.noPick()
+	select {
+	case <-inputs:
+		t.Fatal("a key dropped while frozen reached OnInput")
+	default:
+	}
+}
