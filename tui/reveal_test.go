@@ -9,13 +9,18 @@ import (
 )
 
 // listRows returns a frame's tree rows: the lines between the search box and
-// the bottom of the screen, trailing blanks kept.
+// the bottom of the screen, trailing blanks kept, without the scroll thumb a
+// long list draws in the last column (drawScrollThumb).
 func listRows(t *testing.T, frame string) []string {
 	t.Helper()
 	lines := strings.Split(frame, "\n")
 	for i, line := range lines {
 		if strings.HasPrefix(line, "└") {
-			return lines[i+1:]
+			rows := lines[i+1:]
+			for j, row := range rows {
+				rows[j] = strings.TrimRight(strings.TrimRight(row, "█"), " ")
+			}
+			return rows
 		}
 	}
 	t.Fatalf("no search box in frame:\n%s", frame)

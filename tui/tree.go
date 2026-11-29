@@ -294,6 +294,14 @@ func drawTree(c render.Canvas, s *core.State, cfg Config, w, startY, h int) {
 		ctx.TreeOffset = 0
 	}
 
+	// A list longer than its rows shows a scrollbar on the right. Without a
+	// border to draw it on, the rows give up their last column to it.
+	scrolls := len(visible) > treeSpace
+	rowW := w
+	if scrolls && !cfg.Border {
+		rowW = w - 1
+	}
+
 	for i := 0; i < treeSpace; i++ {
 		vi := ctx.TreeOffset + i
 		if vi >= len(visible) {
@@ -302,16 +310,42 @@ func drawTree(c render.Canvas, s *core.State, cfg Config, w, startY, h int) {
 		row := visible[vi]
 		isSelected := vi == ctx.TreeCursor
 		isTopMatch := hasQuery && row.ItemIdx == topMatchIdx && !isSelected
-		drawTreeRow(c, row, isSelected, isTopMatch, ctx, cfg, borderOffset, y+i, w, effectiveNameCol)
+		drawTreeRow(c, row, isSelected, isTopMatch, ctx, cfg, borderOffset, y+i, rowW, effectiveNameCol)
 		if s.Overruns[row.Item.Path] {
 			// Its last run printed more than the panel holds.
-			c.SetContent(w-borderOffset-2, y+i, '!', nil, tcell.StyleDefault.Foreground(TitleErrorFg).Bold(true))
+			c.SetContent(rowW-borderOffset-2, y+i, '!', nil, tcell.StyleDefault.Foreground(TitleErrorFg).Bold(true))
 		}
 	}
 
 	if cfg.Border {
 		drawBorderBottom(c, w, startY+h-1)
 		drawBorderSides(c, w, startY, startY+h-1)
+	}
+	if scrolls {
+		drawScrollThumb(c, w-1, y, treeSpace, len(visible), ctx.TreeOffset)
+	}
+}
+
+// drawScrollThumb shows where a list longer than its rows is scrolled to, the
+// house scrollbar (tuimail's): the right border is the track, with no track
+// drawn where there is no border, and the thumb sits on it in the border's
+// colour. Its height is the share of the list on screen and its place the
+// share scrolled past, touching the top at the first row and the bottom at
+// the last. The thumb is a full block because it must be a glyph every fzt
+// font has: the heavy line tuimail draws is missing from the DOS font
+// fzt-browser and fzt-desktop use (FT-16).
+func drawScrollThumb(c render.Canvas, x, top, space, total, offset int) {
+	if space <= 0 || total <= space {
+		return
+	}
+	// Never the whole column, so the thumb moves whenever the list does.
+	thumb := min(max(1, (space*space+total/2)/total), max(space-1, 1))
+	maxOffset := total - space
+	offset = min(max(offset, 0), maxOffset)
+	start := (offset*(space-thumb) + maxOffset/2) / maxOffset
+	style := tcell.StyleDefault.Foreground(BorderFg)
+	for i := start; i < start+thumb; i++ {
+		c.SetContent(x, top+i, '█', nil, style) // █
 	}
 }
 
