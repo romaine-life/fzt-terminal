@@ -6,7 +6,7 @@ The other half of the old fzt-terminal — the browser renderer and the WASM bri
 
 ## Architecture
 
-```
+```text
 fzt (engine)                    fzt-terminal (this repo)
   core.State, core.HandleKey      tui/                -- terminal renderer (tcell + raw TTY)
   core.TreeContext, scoring
@@ -60,7 +60,7 @@ The pile can be read by any everyday NAS sign-in, so a line never holds a query,
 Full-screen TUI rendering via tcell. Key files:
 
 | File | Purpose |
-|------|---------|
+| ------ | --------- |
 | `tui.go` | Entry points: `Run` (full-screen), `NewTreeSession` (headless), `Simulate` (testing). Every list draws with `drawUnified` (`drawTree` draws the frame, `popup.go` the `/` pop-up over it), whatever `Config.TreeMode` says: there is one style, the menu's (ATC-195; the old fzf-style flat drawing, a bare prompt line over the rows, was removed once nothing but three forgotten pickers still used it). `drawBorderTopWithTitle` renders the title bar with titleStyleHint (0=default cyan, 1=green success, 2=red error, 3=neutral slate, 4=nav-mode NavModeFg, 5=search-mode SearchModeFg) and syncIcon parameters. |
 | `tree.go` | Unified tree renderer: `drawUnified` draws prompt bar + tree as a single navigation surface. `drawTreeRow` renders individual rows with icons, indentation, match highlighting. Headers start at borderOffset+5 to match tree row layout (2 selection + 2 icon + 1 buffer). `descColumn` places the description column: it fits the entries of the folder you are in (the top level until one is entered), so it moves only when a folder is entered or left, never as the selection moves or a search or click opens folders in place; a longer name pushes only its own description right, except on a row outside the folder you entered (a level above it, or the folder's own row), where it is cut to the column with `…` (FT-15). Nelson asked for the columns to resize only as folder levels are entered; FT-7 and FT-9 had it follow the selection instead (FT-14). |
 | `sync.go` | Background sync check: `initSyncCheck`, `checkBookmarkStaleness`. 1-second ticker goroutine posts `tcell.EventInterrupt` for live redraws. 20-minute sync interval with `.last-sync-check` file. SyncIcon rendering (yellow icon in top-right corner). |
@@ -164,7 +164,7 @@ Additional ambient flags: `StatesBannerOn` (action-preview inspector; suppresses
 Legend: ✓ = handled, ▸ = has side effect, — = unbound / silent, ↩ = transitions to another state.
 
 | key | search | normal | rename / property-edit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | printable rune (incl. capital, symbol) | ✓ append to query (except `/`) | — silent (except `h`/`j`/`k`/`l`) | ✓ append to `EditBuffer` |
 | `h`/`j`/`k`/`l` (lowercase) | ✓ append to query | ✓ nav left/down/up/right | ✓ append to buffer |
 | `/` | ↩ open the `/` pop-up | ↩ open the `/` pop-up | ✓ append `/` to buffer |
@@ -217,7 +217,7 @@ Currently typeable in any edit buffer (rename / property-edit / add-*) because `
 These Ctrl bindings were removed from the engine and the picker (`my-homepage#24`). Ctrl+C has since come back as quit-from-anywhere, and Ctrl+U as line-erase; the rest keep these replacements:
 
 | was | now |
-|---|---|
+| --- | --- |
 | Ctrl+C (cancel) | back (FZT2-7): quits from any depth, not just from root |
 | Ctrl+P / Ctrl+N (nav) | Arrow keys, or lowercase `k` / `j` in normal mode |
 | Ctrl+A / Ctrl+E (line nav) | Home / End |
@@ -250,20 +250,20 @@ Checklists (the engine's `Item.Checklist`): with `--tiered`, `--checklist-col N`
 
 Any session can hand Nelson a checklist this way:
 
-```
+```powershell
 $rows | fzt --tiered --checklist-col 3 --ticked-col 4 --pane --border --title "Unsubscribe from which senders?"
 ```
 
 where `$rows` is tab-separated `depth name description checklist ticked`: a depth-0 folder with `x` in its checklist field, its depth-1 rows (an `x` in ticked suggests a tick), and depth-0 answer rows beside it ("unsubscribe", "not now"). Exit 130 is Esc or Ctrl+C; 2 is a failure, its message on stderr.
 
-```
+```sh
 go build -o fzt.exe ./cmd/fzt
 go test ./cmd/fzt
 ```
 
 ## CI
 
-The repo lives on Forgejo (https://forgejo.romaine.life/romaine-life/fzt-terminal), which push-mirrors to GitHub, so Go module paths stay `github.com/...`. It keeps no workflows of its own: its CI is pipeline-templates' `go` and `release` suites, set by its entry in pipeline-templates' `fleet.json` (PIPT-12).
+The repo lives on Forgejo (<https://forgejo.romaine.life/romaine-life/fzt-terminal>), which push-mirrors to GitHub, so Go module paths stay `github.com/...`. It keeps no workflows of its own: its CI is pipeline-templates' `go` and `release` suites, set by its entry in pipeline-templates' `fleet.json` (PIPT-12).
 
 - **Pull requests:** gofmt, `go vet` and `go test` on the Windows runner, and the release build when packaging inputs change.
 - **Merges:** each merge that changes the code releases the next `v0.1.N` (also the Go module tag consumers `go get`): `cmd/fzt` for windows/amd64, linux/amd64 and darwin/arm64 as `fzt-<os>-<arch>[.exe]`, and `cmd/fztlib` as `fzt-windows-amd64.dll`, signed, then the push mirror is synced and home-sync installs it on every PC under `C:\Program Files\at-home\fzt`. The suite stamps `main.version`, which `cmd/fzt` and `cmd/fztlib` hand to `render.Version` (`version.go`).
