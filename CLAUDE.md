@@ -269,7 +269,7 @@ The repo lives on Forgejo (https://forgejo.romaine.life/romaine-life/fzt-termina
 - **Merges:** each merge that changes the code releases the next `v0.1.N` (also the Go module tag consumers `go get`): `cmd/fzt` for windows/amd64, linux/amd64 and darwin/arm64 as `fzt-<os>-<arch>[.exe]`, and `cmd/fztlib` as `fzt-windows-amd64.dll`, signed, then the push mirror is synced and home-sync installs it on every PC under `C:\Program Files\at-home\fzt`. The suite stamps `main.version`, which `cmd/fzt` and `cmd/fztlib` hand to `render.Version` (`version.go`).
 - **Take-ups:** `fleet.json` names `github.com/romaine-life/fzt` and `github.com/romaine-life/fzt-frontend` as this repo's `go.dependencies`; when either releases a change it is delivering, `strip-owner` starts the Go suite's take-up here. Downstream consumers (`fzt-picker`, `fzt-automate`, `fzt-browser`) take this repo up the same way.
 
-Run `ci-check` before a push; it runs the suites' checks locally.
+Run `pull-request check` before a push; it runs the suites' checks locally.
 
 Menu CRUD used to live in `packages/routes/` here (`@nelsong6/fzt-terminal-routes`, mounted at `/at`). Retired 2026-04-18 — all tree CRUD now runs through `@nelsong6/fzt-frontend-routes` at `/fzt/tree/:id` (flat ids like `nelson-menu`). The package directory and its publish workflow were deleted.
 
