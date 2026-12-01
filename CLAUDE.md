@@ -49,6 +49,17 @@ Shared frontend behavior imported by every fzt app:
 
 `host.Session` wraps a headless tree session for a host app (first one: spotify_player's command palette). The host sends key events and gets back a `Frame` of data to draw (`render.VisibleRow`s, `PromptState`, `UIState`), plus a `Result` once the user picks: `select` with the entry's `action`, `prompt` with typed text after the host called `Prompt`, `command` for a host command from the `:` palette, or `cancel`. `:` palette commands run through `frontend.HandleCommandAction`, as in `tui.Run`; the host names itself with `frontend` and `version`, which the palette's version entry shows beside fzt's. `cmd/fztlib` exports it as C functions taking and returning JSON strings (`fzt_open`, `fzt_key`, `fzt_resize`, `fzt_prompt`, `fzt_close`, `fzt_version`, `fzt_free`); `api.go` holds the logic without cgo so `go test` covers it. Releases attach `fzt-windows-amd64.dll`; building it needs a MinGW GCC (the Windows runner's is WinLibs).
 
+### `cmd/fztbench/` -- how fast a menu opens, loaded or fresh
+
+`fztbench` times an fzt menu two ways, so the comparison behind FT-17's resident helper can be rerun whenever `fzt.dll` or the way tmux opens fzt changes (FT-18). In process, with `fzt.dll` already loaded: opening a menu to its first frame, and each key to its next frame. In a new tmux pane, as the at menu's `display-palette` opens fzt today: a fresh program started directly (no shell) on a `tmux-throwaway` server, from the command reaching tmux to the program running and to `fzt.exe`'s first row reaching tmux, read through a control-mode client that also sends the commands, so no tmux client start is counted. Drawing on screen isn't counted, so a real popup is a little slower. It prints every sample, then each measurement's median, fastest and slowest, and never passes or fails: a timing threshold would be a flaky test. Windows only. Releases ship it and home-sync installs it beside `fzt.exe` and `fzt.dll` in `C:\Program Files\at-home\fzt\current`, which it times by default; `--dll` and `--exe` time a local build instead.
+
+```powershell
+& "C:\Program Files\at-home\fzt\current\fztbench.exe"
+go run -p 4 ./cmd/fztbench --dll ./fzt.dll --exe ./fzt.exe --runs 20
+```
+
+On nelsonpc, 2026-11-30, fzt v0.1.228, 300 entries: in process about 2 ms to open and 1 ms a key; in a new pane 20 to 75 ms to a running program and 30 to 175 ms (medians 60 to 75) to the menu in tmux.
+
 ### `internal/faillog` -- the failure log
 
 `fzt` and the DLL write failures, and nothing else, to `%LOCALAPPDATA%\fzt\fzt.log` (or the file `FZT_LOG` names, which tests use), which `appLogs` in the home profile's `machine/state.json` sends to the app log pile (OpenProject FT-1, log-ship's `docs/app-logs.md`). Every exit 2 writes a line: an unknown or bad flag, a `--yaml` that won't load, input that can't be read, a terminal that won't open, a result that can't be written. So does a panic on the main goroutine or at the DLL's boundary, which then carries on and dies as before; a fatal runtime error (a concurrent map write) or a panic on another goroutine reaches stderr only. A pick, a cancel, an empty list and `--filter` write nothing.
@@ -266,7 +277,7 @@ go test ./cmd/fzt
 The repo lives on Forgejo (<https://forgejo.romaine.life/romaine-life/fzt-terminal>), which push-mirrors to GitHub, so Go module paths stay `github.com/...`. It keeps no workflows of its own: its CI is pipeline-templates' `go` and `release` suites, set by its entry in pipeline-templates' `fleet.json` (PIPT-12).
 
 - **Pull requests:** gofmt, `go vet` and `go test` on the Windows runner, and the release build when packaging inputs change.
-- **Merges:** each merge that changes the code releases the next `v0.1.N` (also the Go module tag consumers `go get`): `cmd/fzt` for windows/amd64, linux/amd64 and darwin/arm64 as `fzt-<os>-<arch>[.exe]`, and `cmd/fztlib` as `fzt-windows-amd64.dll`, signed, then the push mirror is synced and home-sync installs it on every PC under `C:\Program Files\at-home\fzt`. The suite stamps `main.version`, which `cmd/fzt` and `cmd/fztlib` hand to `render.Version` (`version.go`).
+- **Merges:** each merge that changes the code releases the next `v0.1.N` (also the Go module tag consumers `go get`): `cmd/fzt` for windows/amd64, linux/amd64 and darwin/arm64 as `fzt-<os>-<arch>[.exe]`, `cmd/fztlib` as `fzt-windows-amd64.dll` and `cmd/fztbench` as `fztbench-windows-amd64.exe`, signed, then the push mirror is synced and home-sync installs it on every PC under `C:\Program Files\at-home\fzt`. The suite stamps `main.version`, which `cmd/fzt` and `cmd/fztlib` hand to `render.Version` (`version.go`).
 - **Take-ups:** `fleet.json` names `github.com/romaine-life/fzt` and `github.com/romaine-life/fzt-frontend` as this repo's `go.dependencies`; when either releases a change it is delivering, `strip-owner` starts the Go suite's take-up here. Downstream consumers (`fzt-picker`, `fzt-automate`, `fzt-browser`) take this repo up the same way.
 
 Run `pull-request check` before a push; it runs the suites' checks locally.

@@ -30,3 +30,11 @@ builds:
     targets: [windows_amd64_v1]
     buildmode: c-shared
     env: [CGO_ENABLED=1]
+
+  # The measuring command that times fzt.dll loaded against a fresh fzt.exe in a tmux pane
+  # (FT-18); it needs the DLL, so it's Windows only.
+  - <<: *build
+    id: fztbench
+    main: ./cmd/fztbench
+    binary: fztbench-windows-amd64
+    targets: [windows_amd64_v1]
