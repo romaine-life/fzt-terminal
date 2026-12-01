@@ -3,6 +3,7 @@ package tui
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1216,6 +1217,11 @@ func PauseIfInteractive() {
 
 // RunFilter runs in non-interactive mode (like fzf --filter).
 func RunFilter(items []core.Item, query string, cfg Config) {
+	FilterTo(os.Stdout, items, query, cfg)
+}
+
+// FilterTo is RunFilter writing its matches to w.
+func FilterTo(w io.Writer, items []core.Item, query string, cfg Config) {
 	searchCols := cfg.SearchCols
 	if len(searchCols) == 0 {
 		searchCols = cfg.Nth
@@ -1242,9 +1248,9 @@ func RunFilter(items []core.Item, query string, cfg Config) {
 
 	for _, item := range matched {
 		if cfg.ShowScores {
-			fmt.Fprintf(os.Stdout, "[score=N:%d D:%d A:%d] %s\n", item.Score.Name, item.Score.Desc, item.Score.Ancestor, core.FormatOutput(item, cfg))
+			fmt.Fprintf(w, "[score=N:%d D:%d A:%d] %s\n", item.Score.Name, item.Score.Desc, item.Score.Ancestor, core.FormatOutput(item, cfg))
 		} else {
-			fmt.Fprintln(os.Stdout, core.FormatOutput(item, cfg))
+			fmt.Fprintln(w, core.FormatOutput(item, cfg))
 		}
 	}
 }

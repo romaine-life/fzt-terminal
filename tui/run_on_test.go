@@ -51,6 +51,10 @@ func TestRunOnSuppliedScreen(t *testing.T) {
 
 func screenShows(s tcell.SimulationScreen, text string) bool {
 	cells, w, h := s.GetContents()
+	// Before the menu starts the screen it holds no cells.
+	if len(cells) < w*h {
+		return false
+	}
 	for y := 0; y < h; y++ {
 		var row []rune
 		for x := 0; x < w; x++ {
