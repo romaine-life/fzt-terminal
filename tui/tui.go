@@ -423,23 +423,40 @@ func drawWholeFunc(c render.Canvas, s *core.State, cfg core.Config) {
 	drawUnified(c, s, cfg, w, 0, h)
 }
 
-// Run launches the interactive TUI and returns how it ended.
+// Run launches the interactive TUI on the terminal and returns how it ended.
 func Run(items []core.Item, cfg Config) (Pick, error) {
 	screen, err := tcell.NewScreen()
 	if err != nil {
 		return Pick{}, fmt.Errorf("creating screen: %w", err)
 	}
-	if err := screen.Init(); err != nil {
-		return Pick{}, fmt.Errorf("initializing screen: %w", err)
-	}
-	defer screen.Fini()
+	return RunOn(screen, items, cfg)
+}
 
+// RunOn is Run on a screen the caller made and has not started, such as one
+// over a terminal that isn't this process's own: a program that stays running
+// and draws menus for tmux makes one for each menu it is asked for. RunOn
+// starts the screen and ends it before returning.
+func RunOn(screen tcell.Screen, items []core.Item, cfg Config) (Pick, error) {
+	stop, err := startScreen(screen)
+	if err != nil {
+		return Pick{}, err
+	}
+	defer stop()
+	return runWithSession(screen, items, cfg)
+}
+
+// startScreen starts a screen for a menu and returns what ends it.
+func startScreen(screen tcell.Screen) (func(), error) {
+	if err := screen.Init(); err != nil {
+		return nil, fmt.Errorf("initializing screen: %w", err)
+	}
 	screen.SetStyle(tcell.StyleDefault.Background(tcell.ColorDefault).Foreground(tcell.ColorDefault))
 	screen.EnablePaste()
 	screen.EnableMouse(tcell.MouseButtonEvents)
-	defer screen.DisableMouse()
-
-	return runWithSession(screen, items, cfg)
+	return func() {
+		screen.DisableMouse()
+		screen.Fini()
+	}, nil
 }
 
 // applyFrontendConfig sets frontend identity and provider from Config onto State.
@@ -500,14 +517,16 @@ func RunLoop(items []core.Item, cfg Config, setup func(*Live), onPick func(Pick,
 	if err != nil {
 		return fmt.Errorf("creating screen: %w", err)
 	}
-	if err := screen.Init(); err != nil {
-		return fmt.Errorf("initializing screen: %w", err)
+	return RunLoopOn(screen, items, cfg, setup, onPick)
+}
+
+// RunLoopOn is RunLoop on a screen the caller made and has not started (RunOn).
+func RunLoopOn(screen tcell.Screen, items []core.Item, cfg Config, setup func(*Live), onPick func(Pick, *Live)) error {
+	stop, err := startScreen(screen)
+	if err != nil {
+		return err
 	}
-	defer screen.Fini()
-	screen.SetStyle(tcell.StyleDefault.Background(tcell.ColorDefault).Foreground(tcell.ColorDefault))
-	screen.EnablePaste()
-	screen.EnableMouse(tcell.MouseButtonEvents)
-	defer screen.DisableMouse()
+	defer stop()
 
 	live := &Live{screen: screen}
 	if setup != nil {
