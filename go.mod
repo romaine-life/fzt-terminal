@@ -5,8 +5,8 @@ go 1.26.1
 require (
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/rivo/uniseg v0.4.7
-	github.com/romaine-life/fzt v0.2.123
-	github.com/romaine-life/fzt-frontend v0.1.103
+	github.com/romaine-life/fzt v0.2.124
+	github.com/romaine-life/fzt-frontend v0.1.104
 	github.com/romaine-life/logline v0.1.6
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.47.0
