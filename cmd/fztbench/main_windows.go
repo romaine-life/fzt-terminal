@@ -38,8 +38,6 @@ import (
 // stamp program.
 const stampEnv = "FZTBENCH_STAMP"
 
-const installDir = `C:\Program Files\at-home\fzt\current`
-
 // version is the release the suite stamps into main; a local build leaves it empty.
 var version string
 
@@ -69,7 +67,7 @@ func main() {
 	if path := os.Getenv(stampEnv); path != "" {
 		os.Exit(stamp(path))
 	}
-	exe := flag.String("exe", filepath.Join(installDir, "fzt.exe"), "fzt.exe to time in a new pane")
+	exe := flag.String("exe", "", "an fzt.exe build to time in a new pane (home PCs no longer install one)")
 	entries := flag.Int("entries", 300, "entries in the menu")
 	runs := flag.Int("runs", 10, "samples of each measurement")
 	keys := flag.String("keys", "item 1", "keys typed after opening, one sample each")
@@ -117,8 +115,10 @@ func run(exe string, entries, runs int, keys string) error {
 		return fmt.Errorf("in process: %w", err)
 	}
 	fmt.Println()
-	pane, err := newPane(exe, menu, runs)
-	if err != nil {
+	var pane []series
+	if exe == "" {
+		fmt.Println("new pane: skipped; pass --exe with an fzt.exe build to time one")
+	} else if pane, err = newPane(exe, menu, runs); err != nil {
 		return fmt.Errorf("new pane: %w", err)
 	}
 

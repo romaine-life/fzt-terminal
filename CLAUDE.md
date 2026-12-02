@@ -53,10 +53,10 @@ The Rust fzt (the fzt repository's `rust/`, FZT2-10) is this session written aga
 
 ### `cmd/fztbench/` -- how fast a menu opens, loaded or fresh
 
-`fztbench` times an fzt menu two ways, so the comparison behind FT-17's resident helper can be rerun whenever fzt's engine or the way tmux opens fzt changes (FT-18). In process, with fzt's engine already running, as the resident fzt-automate holds it: opening a menu to its first frame, and each key to its next frame. In a new tmux pane, as the at menu's `display-palette` opens fzt today: a fresh program started directly (no shell) on a `tmux-throwaway` server, from the command reaching tmux to the program running and to `fzt.exe`'s first row reaching tmux, read through a control-mode client that also sends the commands, so no tmux client start is counted. Drawing on screen isn't counted, so a real popup is a little slower. It prints every sample, then each measurement's median, fastest and slowest, and never passes or fails: a timing threshold would be a flaky test. Windows only. Releases ship it and home-sync installs it beside `fzt.exe` in `C:\Program Files\at-home\fzt\current`, which it times by default; `--exe` times a local build instead.
+`fztbench` times an fzt menu two ways, so the comparison behind FT-17's resident helper can be rerun whenever fzt's engine or the way tmux opens fzt changes (FT-18). In process, with fzt's engine already running, as the resident fzt-automate holds it: opening a menu to its first frame, and each key to its next frame. In a new tmux pane, as the at menu's `display-palette` opens fzt today: a fresh program started directly (no shell) on a `tmux-throwaway` server, from the command reaching tmux to the program running and to `fzt.exe`'s first row reaching tmux, read through a control-mode client that also sends the commands, so no tmux client start is counted. Drawing on screen isn't counted, so a real popup is a little slower. It prints every sample, then each measurement's median, fastest and slowest, and never passes or fails: a timing threshold would be a flaky test. Windows only. Releases ship it and at-update installs it in `C:\Program Files\at-home\fzt\current`. Home PCs no longer install `fzt.exe` (FT-17, 2026-12-01), so the new-pane half runs only when `--exe` names an fzt.exe build.
 
 ```powershell
-& "C:\Program Files\at-home\fzt\current\fztbench.exe"
+& "C:\Program Files\at-home\fzt\current\fztbench.exe"   # in process only
 go run -p 4 ./cmd/fztbench --exe ./fzt.exe --runs 20
 ```
 
@@ -261,10 +261,10 @@ Checklists (the engine's `Item.Checklist`): with `--tiered`, `--checklist-col N`
 
 `--pane` is for a caller with no terminal of its own, such as a Claude session's shell: fzt opens a tmux split under the pane it runs in (`TMUX_PANE`), runs itself there with the same flags plus `--pane-io <folder>`, waits for that process to end, then prints its answer and returns its exit code as if it had run in place (`cmd/fzt/pane.go`). The split reads its input from the folder and writes its answer, errors and exit code there. It closes itself, removing the folder, if the asking fzt ends first, since nobody could read an answer then, and it is marked `@session-set-shell` so a tmux restore never reruns it. The arguments are quoted for CreateProcess, as fzt-automate's `tmuxProgram` does, because the Windows tmux joins them into one command line. Windows only: it waits on the split's process handle, which only Windows allows for a process that isn't fzt's child, so the split's end is an event, not a poll.
 
-Any session can hand Nelson a checklist this way:
+Home PCs no longer install `fzt.exe` (Nelson, 2026-12-01, FT-17): every Windows caller opens the same picker (the `picker` package, these flags) through tmux, drawn by the fzt-automate tmux keeps running, so `--pane` has no home caller. A session hands Nelson a checklist that way:
 
 ```powershell
-$rows | fzt --tiered --checklist-col 3 --ticked-col 4 --pane --border --title "Unsubscribe from which senders?"
+$rows | tmux display-picker -t $env:TMUX_PANE -b none '#{@fzt-automate}' pick --tiered --checklist-col 3 --ticked-col 4 --border --title "Unsubscribe from which senders?"
 ```
 
 where `$rows` is tab-separated `depth name description checklist ticked`: a depth-0 folder with `x` in its checklist field, its depth-1 rows (an `x` in ticked suggests a tick), and depth-0 answer rows beside it ("unsubscribe", "not now"). Exit 130 is Esc or Ctrl+C; 2 is a failure, its message on stderr.
@@ -279,7 +279,7 @@ go test ./cmd/fzt
 The repo lives on Forgejo (<https://forgejo.romaine.life/romaine-life/fzt-terminal>), which push-mirrors to GitHub, so Go module paths stay `github.com/...`. It keeps no workflows of its own: its CI is pipeline-templates' `go` and `release` suites, set by its entry in pipeline-templates' `fleet.json` (PIPT-12).
 
 - **Pull requests:** gofmt, `go vet` and `go test` on the Windows runner, and the release build when packaging inputs change.
-- **Merges:** each merge that changes the code releases the next `v0.1.N` (also the Go module tag consumers `go get`): `cmd/fzt` for windows/amd64, linux/amd64 and darwin/arm64 as `fzt-<os>-<arch>[.exe]` and `cmd/fztbench` as `fztbench-windows-amd64.exe`, signed, then the push mirror is synced and home-sync installs it on every PC under `C:\Program Files\at-home\fzt`. The suite stamps `main.version`, which `cmd/fzt` hands to `render.Version` (`version.go`).
+- **Merges:** each merge that changes the code releases the next `v0.1.N` (also the Go module tag consumers `go get`): `cmd/fzt` for windows/amd64, linux/amd64 and darwin/arm64 as `fzt-<os>-<arch>[.exe]` and `cmd/fztbench` as `fztbench-windows-amd64.exe`, signed, then the push mirror is synced and the release's delivery runs at-update, which installs `fztbench.exe` on every home PC under `C:\Program Files\at-home\fzt` (not `fzt.exe`, FT-17). The suite stamps `main.version`, which `cmd/fzt` hands to `render.Version` (`version.go`).
 - **Take-ups:** `fleet.json` names `github.com/romaine-life/fzt` and `github.com/romaine-life/fzt-frontend` as this repo's `go.dependencies`; when either releases a change it is delivering, `strip-owner` starts the Go suite's take-up here. Downstream consumers (`fzt-picker`, `fzt-automate`, `fzt-browser`) take this repo up the same way.
 
 Run `pull-request check` before a push; it runs the suites' checks locally.

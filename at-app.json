@@ -4,10 +4,9 @@
   "apps": {
     "fzt": {
       "assets": {
-        "fzt-windows-amd64.exe": "fzt.exe",
         "fztbench-windows-amd64.exe": "fztbench.exe"
       },
-      "entry": "fzt.exe",
+      "entry": "fztbench.exe",
       "registers": {
         "logs": [
           "%LOCALAPPDATA%\\fzt\\fzt.log"
