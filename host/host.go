@@ -1,6 +1,6 @@
 // Package host runs a headless fzt tree session for an app that draws the menu itself: the app
-// sends key events and gets back what to draw as data, and what the user picked. cmd/fztlib
-// exposes it as a C library so apps in other languages can load fzt in-process.
+// sends key events and gets back what to draw as data, and what the user picked. Its
+// frames are the shared cases the Rust fzt (the fzt repository's rust/) answers identically.
 package host
 
 import (

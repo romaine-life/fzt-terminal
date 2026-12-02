@@ -53,7 +53,7 @@ type suiteCase struct {
 	Options Options     `json:"options"`
 	Steps   []suiteStep `json:"steps"`
 	// Want is the answer to opening the menu, then to each step: the first 16 hex
-	// digits of the SHA-256 of the frame's JSON as fzt.dll writes it, or "error" where
+	// digits of the SHA-256 of the frame's JSON as encoding/json writes it, or "error" where
 	// fzt refused.
 	Want []string `json:"want"`
 }
@@ -66,7 +66,7 @@ type suiteStep struct {
 
 const refused = "error"
 
-// play opens the case's menu and takes its steps, answering each as fzt.dll does, and
+// play opens the case's menu and takes its steps, answering each as the Rust fzt must, and
 // with dump prints each frame's JSON.
 func play(c suiteCase, dump func(string)) []string {
 	answer := func(f Frame) string {

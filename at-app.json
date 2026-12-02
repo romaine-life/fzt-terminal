@@ -5,7 +5,6 @@
     "fzt": {
       "assets": {
         "fzt-windows-amd64.exe": "fzt.exe",
-        "fzt-windows-amd64.dll": "fzt.dll",
         "fztbench-windows-amd64.exe": "fztbench.exe"
       },
       "entry": "fzt.exe",

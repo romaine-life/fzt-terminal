@@ -1,8 +1,8 @@
-// fztbench times an fzt menu two ways, to compare them whenever fzt.dll or the way tmux opens
-// fzt changes (FT-18, for FT-17's resident-helper design):
+// fztbench times an fzt menu two ways, to compare them whenever fzt's engine or the way tmux
+// opens fzt changes (FT-18, for FT-17's resident-helper design):
 //
-//   - in process: fzt.dll already loaded, as a running program would hold it. Opening a menu
-//     and each key are DLL calls, timed around the call.
+//   - in process: fzt's engine already running, as the resident fzt-automate holds it. Opening
+//     a menu and each key are calls into it, timed around the call.
 //   - in a new tmux pane, as the at menu's popup opens fzt today: a fresh program started
 //     directly, with no shell, on a throwaway tmux server, timed from the command reaching
 //     tmux to the program running (a stamp program) and to fzt.exe's menu reaching tmux (its
@@ -17,7 +17,6 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -31,6 +30,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"github.com/romaine-life/fzt-terminal/host"
 )
 
 // stampEnv names the file the stamp program writes its start time to; set, this binary is the
@@ -68,13 +69,12 @@ func main() {
 	if path := os.Getenv(stampEnv); path != "" {
 		os.Exit(stamp(path))
 	}
-	dll := flag.String("dll", filepath.Join(installDir, "fzt.dll"), "fzt.dll to time in process")
 	exe := flag.String("exe", filepath.Join(installDir, "fzt.exe"), "fzt.exe to time in a new pane")
 	entries := flag.Int("entries", 300, "entries in the menu")
 	runs := flag.Int("runs", 10, "samples of each measurement")
 	keys := flag.String("keys", "item 1", "keys typed after opening, one sample each")
 	flag.Parse()
-	if err := run(*dll, *exe, *entries, *runs, *keys); err != nil {
+	if err := run(*exe, *entries, *runs, *keys); err != nil {
 		fmt.Fprintln(os.Stderr, "fztbench:", err)
 		os.Exit(1)
 	}
@@ -104,7 +104,7 @@ func menuYAML(entries int) string {
 // firstRow is text only the menu's first entry draws.
 const firstRow = "fztbench-000"
 
-func run(dll, exe string, entries, runs int, keys string) error {
+func run(exe string, entries, runs int, keys string) error {
 	menu := menuYAML(entries)
 	v := version
 	if v == "" {
@@ -112,7 +112,7 @@ func run(dll, exe string, entries, runs int, keys string) error {
 	}
 	fmt.Printf("fztbench %s: %d entries, %d runs\n\n", v, entries, runs)
 
-	inProc, err := inProcess(dll, menu, runs, keys)
+	inProc, err := inProcess(menu, runs, keys)
 	if err != nil {
 		return fmt.Errorf("in process: %w", err)
 	}
@@ -150,85 +150,33 @@ func (s series) summary() string {
 
 // ---- in process ----
 
-type lib struct {
-	open, key, close, free, version *syscall.Proc
-}
-
-func cstr(s string) (uintptr, []byte) {
-	b := append([]byte(s), 0)
-	return uintptr(unsafe.Pointer(&b[0])), b
-}
-
-// take copies a string the DLL returned and frees it.
-func (l lib) take(p uintptr) string {
-	if p == 0 {
-		return ""
-	}
-	// read the address as a pointer without converting the integer, which vet rightly flags
-	ptr := *(*unsafe.Pointer)(unsafe.Pointer(&p))
-	n := 0
-	for *(*byte)(unsafe.Add(ptr, n)) != 0 {
-		n++
-	}
-	s := string(unsafe.Slice((*byte)(ptr), n))
-	l.free.Call(p)
-	return s
-}
-
-type reply struct {
-	Session int    `json:"session"`
-	Error   string `json:"error"`
-}
-
-func inProcess(path, menu string, runs int, keys string) ([]series, error) {
-	t0 := qpc()
-	d, err := syscall.LoadDLL(path)
-	if err != nil {
-		return nil, err
-	}
-	t1 := qpc()
-	var l lib
-	for name, p := range map[string]**syscall.Proc{"fzt_open": &l.open, "fzt_key": &l.key, "fzt_close": &l.close, "fzt_free": &l.free, "fzt_version": &l.version} {
-		if *p, err = d.FindProc(name); err != nil {
-			return nil, err
-		}
-	}
-	v, _, _ := l.version.Call()
-	fmt.Printf("in process: %s, fzt %s\n", path, l.take(v))
-	load := series{name: "in process: load fzt.dll (once)"}
-	load.add(ms(t0, t1))
-
+// inProcess times fzt's engine already in this process, as a running program holds it (the
+// resident fzt-automate the at menu draws from): opening a menu to its first frame, and each key
+// to the next frame, timed around the call.
+func inProcess(menu string, runs int, keys string) ([]series, error) {
+	fmt.Println("in process: fzt's engine linked into fztbench")
 	open := series{name: "in process: open menu, first frame"}
 	key := series{name: "in process: key, next frame"}
-	menuArg, menuBuf := cstr(menu)
-	optArg, optBuf := cstr(`{"title":"fztbench","width":120,"height":40}`)
+	opts := host.Options{Title: "fztbench", Width: 120, Height: 40}
 	for i := 0; i < runs; i++ {
 		a := qpc()
-		r, _, _ := l.open.Call(menuArg, optArg)
-		b := qpc()
-		var rep reply
-		if err := json.Unmarshal([]byte(l.take(r)), &rep); err != nil {
+		s, err := host.Open(menu, opts)
+		if err != nil {
 			return nil, err
 		}
-		if rep.Error != "" {
-			return nil, errors.New(rep.Error)
-		}
+		_ = s.Frame()
+		b := qpc()
 		open.add(ms(a, b))
 		for _, c := range keys {
-			ev, evBuf := cstr(fmt.Sprintf(`{"key":"char","char":%q}`, string(c)))
 			a := qpc()
-			r, _, _ := l.key.Call(uintptr(rep.Session), ev)
-			b := qpc()
-			if err := json.Unmarshal([]byte(l.take(r)), &rep); err != nil || rep.Error != "" {
-				return nil, fmt.Errorf("key %q: %v %s", c, err, rep.Error)
+			if _, err := s.Key(host.KeyEvent{Key: "char", Char: string(c)}); err != nil {
+				return nil, fmt.Errorf("key %q: %w", c, err)
 			}
-			_ = evBuf
+			b := qpc()
 			key.add(ms(a, b))
 		}
-		l.close.Call(uintptr(rep.Session))
 	}
-	_, _ = menuBuf, optBuf
-	return []series{load, open, key}, nil
+	return []series{open, key}, nil
 }
 
 // ---- new pane ----

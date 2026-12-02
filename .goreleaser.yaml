@@ -22,17 +22,8 @@ builds:
       {{ if isEnvSet "GITHUB_SERVER_URL" }}-X main.buildServer={{ .Env.GITHUB_SERVER_URL }}{{ end }}
       -X main.buildTime={{ .Now.UTC.Format "2006-01-02T15:04:05.000Z" }}
 
-  # The DLL other programs load; cgo links it, so it builds on Windows.
-  - <<: *build
-    id: fztlib
-    main: ./cmd/fztlib
-    binary: fzt-windows-amd64
-    targets: [windows_amd64_v1]
-    buildmode: c-shared
-    env: [CGO_ENABLED=1]
-
-  # The measuring command that times fzt.dll loaded against a fresh fzt.exe in a tmux pane
-  # (FT-18); it needs the DLL, so it's Windows only.
+  # The measuring command that times fzt's engine in process against a fresh fzt.exe in a
+  # tmux pane (FT-18); at-tmux is Windows only, so it is too.
   - <<: *build
     id: fztbench
     main: ./cmd/fztbench

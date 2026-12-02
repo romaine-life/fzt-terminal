@@ -22,8 +22,7 @@ const Env = "FZT_LOG"
 
 // Write logs one failure as an error line (logline's standard, AHT-204): msg is fixed
 // wording, kv its key, value fields, then the program and fzt's version. The log is
-// opened for this line only, so a host that loaded fztlib holds no state of ours
-// between calls, and a log that can't be written gives way to the failure it was
+// opened for this line only, so it holds no state of ours between calls, and a log that can't be written gives way to the failure it was
 // reporting, which the caller has already shown.
 func Write(msg string, kv ...any) {
 	program, _ := os.Executable()
