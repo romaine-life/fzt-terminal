@@ -6,7 +6,7 @@ require (
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/rivo/uniseg v0.4.7
 	github.com/romaine-life/fzt v0.2.124
-	github.com/romaine-life/fzt-frontend v0.1.105
+	github.com/romaine-life/fzt-frontend v0.1.106
 	github.com/romaine-life/logline v0.1.6
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.47.0
@@ -14,8 +14,8 @@ require (
 )
 
 require (
-	forgejo.romaine.life/romaine-life/auth-client v0.1.0 // indirect
-	forgejo.romaine.life/romaine-life/netclient v0.1.1 // indirect
+	forgejo.romaine.life/romaine-life/auth-client v0.1.1 // indirect
+	forgejo.romaine.life/romaine-life/netclient v0.1.2 // indirect
 	github.com/99designs/go-keychain v0.0.0-20191008050251-8e49817e8af4 // indirect
 	github.com/99designs/keyring v1.2.2 // indirect
 	github.com/danieljoos/wincred v1.1.2 // indirect
