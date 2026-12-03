@@ -13,8 +13,10 @@ package fzt
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
+	selfrole "forgejo.romaine.life/romaine-life/at-protocol/gen/go/self"
 	"github.com/romaine-life/fzt-terminal/internal/faillog"
 	"github.com/romaine-life/fzt-terminal/picker"
 )
@@ -22,8 +24,8 @@ import (
 // Role is fzt's role in ordos: the name ordos starts it by.
 const Role = "fzt"
 
-// self is how fzt starts itself again (--pane's split): its own executable,
-// then the role when that executable is ordos.
+// self is how fzt starts itself again (--pane's split): its own executable, or,
+// as ordos's role, this build's ordos.exe with the role named.
 var self = func() []string { return []string{executable()} }
 
 func executable() string {
@@ -37,7 +39,14 @@ func executable() string {
 // follows the role's name. It returns the exit code; a failure ends the
 // process itself (the role is a process of its own).
 func Run(args []string) int {
-	self = func() []string { return []string{executable(), Role} }
+	// This build's ordos.exe with the role named (ordos.md 2.1), never the name this
+	// process was started by.
+	argv, err := selfrole.Role(Role)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fzt:", err)
+		return 1
+	}
+	self = func() []string { return slices.Clone(argv) }
 	return runFzt(args)
 }
 
