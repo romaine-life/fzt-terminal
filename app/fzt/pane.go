@@ -120,7 +120,7 @@ func runInPane(args []string, lines []string) int {
 // splitRequest is the split under pane that runs program in cwd.
 func splitRequest(pane uint32, height int, cwd string, program []string) *at.SplitWindow {
 	return &at.SplitWindow{
-		Target:    paneTarget(pane),
+		Target:    at.PaneTarget(pane),
 		Direction: at.SplitDirection_SPLIT_BELOW,
 		Size:      &at.Size{Size: &at.Size_Cells{Cells: uint32(height)}},
 		Program:   &at.Program{Argv: program, WorkingDirectory: cwd},
@@ -129,7 +129,7 @@ func splitRequest(pane uint32, height int, cwd string, program []string) *at.Spl
 
 // splitAndWait does runInPane's work in dir, which the caller removes. A
 // failure comes back as fail's two texts.
-func splitAndWait(w world, pane uint32, height int, self []string, dir string, args, lines []string) (code int, shown, logged string) {
+func splitAndWait(w *at.World, pane uint32, height int, self []string, dir string, args, lines []string) (code int, shown, logged string) {
 	input := strings.Join(lines, "\n")
 	if err := os.WriteFile(filepath.Join(dir, paneIn), []byte(input), 0o600); err != nil {
 		return 0, "can't write the --pane input: " + err.Error(), "--pane couldn't write its input"
@@ -148,14 +148,13 @@ func splitAndWait(w world, pane uint32, height int, self []string, dir string, a
 	id := split.GetPane().GetId()
 	// A restore brings the split back as a shell, never as this checklist,
 	// whose folder will be gone.
-	mark := &at.SetOption{Scope: at.OptionScope_OPTION_SCOPE_PANE, Target: paneTarget(id), Name: "@session-set-shell", Value: &at.Value{Value: &at.Value_Text{Text: "1"}}}
+	mark := &at.SetOption{Scope: at.OptionScope_OPTION_SCOPE_PANE, Target: at.PaneTarget(id), Name: "@session-set-shell", Value: at.TextValue("1")}
 	_ = w.SetOption(ctx, mark)
-	pidField := &at.FieldRef{Field: &at.FieldRef_Known{Known: at.Field_FIELD_PANE_PID}}
-	r, err := w.Query(ctx, &at.Query{Target: paneTarget(id), Fields: []*at.FieldRef{pidField}})
+	r, err := w.Query(ctx, &at.Query{Target: at.PaneTarget(id), Fields: at.Fields(at.Field_FIELD_PANE_PID)})
 	if err != nil {
 		return 0, "the world didn't say which process the split runs: " + err.Error(), "--pane: no process for the split"
 	}
-	pid := int(recordValue(r, pidField).GetNumber())
+	pid := int(r.Get(at.Field_FIELD_PANE_PID).GetNumber())
 
 	if err := waitForProcess(pid); err != nil {
 		return 0, "can't wait for the split's fzt: " + err.Error(), "--pane couldn't wait for its split"
