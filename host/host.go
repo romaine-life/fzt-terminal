@@ -36,6 +36,11 @@ type Options struct {
 	HidePalette   bool     `json:"hidePalette,omitempty"`
 	HidePromptBar bool     `json:"hidePromptBar,omitempty"`
 	FitHeight     bool     `json:"fitHeight,omitempty"`
+	// One folder at a time (a file picker's view), Enter picking a folder rather than entering
+	// it, and the path a menu with a provider opens at.
+	ScopedView  bool   `json:"scopedView,omitempty"`
+	FoldersOnly bool   `json:"foldersOnly,omitempty"`
+	FocusedDir  string `json:"focusedDir,omitempty"`
 }
 
 // Command is a host command in the `:` palette. Picking it returns a "command" result with its
@@ -93,6 +98,12 @@ func Open(menu string, opts Options) (*Session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("loading menu: %w", err)
 	}
+	return openItems(items, opts, nil), nil
+}
+
+// openItems starts a session over items, with provider (nil: none) loading folders as they
+// are entered.
+func openItems(items []core.Item, opts Options, provider core.TreeProvider) *Session {
 	commands := make([]core.CommandItem, len(opts.Commands))
 	for i, c := range opts.Commands {
 		commands[i] = core.CommandItem{Name: c.Name, Description: c.Description, Action: c.Action}
@@ -115,11 +126,15 @@ func Open(menu string, opts Options) (*Session, error) {
 		FrontendVersion:  opts.Version,
 		FrontendCommands: commands,
 		EnvTags:          []string{"host"},
+		ScopedView:       opts.ScopedView,
+		FoldersOnly:      opts.FoldersOnly,
+		FocusedDir:       opts.FocusedDir,
+		Provider:         provider,
 	}
 	if len(opts.Header) > 0 {
 		cfg.HeaderLines = 1
 	}
-	return &Session{sess: tui.NewTreeSession(items, cfg, opts.Width, opts.Height)}, nil
+	return &Session{sess: tui.NewTreeSession(items, cfg, opts.Width, opts.Height)}
 }
 
 // Frame returns what to draw now.

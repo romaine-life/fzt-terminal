@@ -29,11 +29,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	frontend "github.com/romaine-life/fzt-frontend"
+	"github.com/romaine-life/fzt/core"
 	"gopkg.in/yaml.v3"
 )
 
@@ -56,6 +59,13 @@ type suiteCase struct {
 	Menu    string      `json:"menu"`
 	Options Options     `json:"options"`
 	Steps   []suiteStep `json:"steps"`
+	// Files, when set, is the case's menu instead: folders loaded as they are entered, as a
+	// file picker's are, from these slash paths (a trailing slash marks a folder; a path's
+	// first part is a top row). See folderFixture.
+	Files []string `json:"files,omitempty"`
+	// OS, when set, is the only system the case is played on: a file picker draws paths with
+	// the system's separator.
+	OS string `json:"os,omitempty"`
 	// Want is the answer to opening the menu, then to each step: the first 16 hex
 	// digits of the SHA-256 of the frame's JSON as encoding/json writes it, or "error" where
 	// fzt refused.
@@ -98,9 +108,15 @@ func play(c suiteCase, dump func(string)) ([]string, []string) {
 		sum := sha256.Sum256(data)
 		return hex.EncodeToString(sum[:8])
 	}
-	s, err := Open(c.Menu, c.Options)
-	if err != nil {
-		return []string{refused}, []string{refused}
+	var s *Session
+	if len(c.Files) > 0 {
+		f := folderFixture(c.Files)
+		s = openItems(f.roots(), c.Options, f)
+	} else {
+		var err error
+		if s, err = Open(c.Menu, c.Options); err != nil {
+			return []string{refused}, []string{refused}
+		}
 	}
 	wants := []string{answer(s.Frame())}
 	screens := []string{screenHash(s)}
@@ -193,6 +209,9 @@ func TestSharedCases(t *testing.T) {
 		}
 		written := suiteFile{About: aboutWritten, EngineVersion: suiteVersion, Cases: writtenCases()}
 		for i := range written.Cases {
+			if c := written.Cases[i]; c.OS != "" && c.OS != runtime.GOOS {
+				t.Fatalf("%q is recorded on %s only", c.Name, c.OS)
+			}
 			written.Cases[i].Want, written.Cases[i].Screens = play(written.Cases[i], nil)
 		}
 		writeSuite(t, filepath.Join(dir, "testdata", "host", "cases.json"), written)
@@ -203,6 +222,9 @@ func TestSharedCases(t *testing.T) {
 	for _, name := range []string{"cases.json", "random.json"} {
 		suite := readSuite(t, filepath.Join(dir, name))
 		for _, c := range suite.Cases {
+			if c.OS != "" && c.OS != runtime.GOOS {
+				continue
+			}
 			var dump func(string)
 			if c.Name == os.Getenv("FZT_SUITE_DUMP") {
 				dump = func(frame string) { t.Log(frame) }
@@ -274,6 +296,89 @@ func steps(parts ...[]suiteStep) []suiteStep {
 		out = append(out, p...)
 	}
 	return out
+}
+
+// folderFixture is a filesystem for the cases, as slash paths: each path's folders, and the
+// path itself when it ends in a slash, are folders; the rest are files. Its top rows are
+// the paths' first parts in the order they first appear, and it loads a folder's entries
+// as DirProvider does: folders, then files with their full path as a second field, each
+// in name order. The Rust fzt's cases build the same (rust/tests/host_cases.rs).
+type folderFixture []string
+
+// entries is every folder and file the fixture holds, by slash path, true for a folder.
+func (f folderFixture) entries() map[string]bool {
+	out := map[string]bool{}
+	for _, p := range f {
+		parts := strings.Split(strings.TrimSuffix(p, "/"), "/")
+		for i := range parts {
+			path := strings.Join(parts[:i+1], "/")
+			out[path] = out[path] || i < len(parts)-1 || strings.HasSuffix(p, "/")
+		}
+	}
+	return out
+}
+
+func (f folderFixture) roots() []core.Item {
+	var items []core.Item
+	var seen []string
+	for _, p := range f {
+		root, _, _ := strings.Cut(p, "/")
+		if !slices.Contains(seen, root) {
+			seen = append(seen, root)
+			items = append(items, core.Item{Fields: []string{root}, HasChildren: true, ParentIdx: -1})
+		}
+	}
+	return items
+}
+
+func (f folderFixture) LoadChildren(parentPath string) []core.Item {
+	parent := strings.TrimSuffix(filepath.ToSlash(parentPath), "/")
+	var dirs, files []core.Item
+	for path, isDir := range f.entries() {
+		i := strings.LastIndex(path, "/")
+		if i < 0 || path[:i] != parent {
+			continue
+		}
+		name := path[i+1:]
+		item := core.Item{Fields: []string{name}, HasChildren: isDir, ParentIdx: -1}
+		if isDir {
+			dirs = append(dirs, item)
+		} else {
+			item.Fields = append(item.Fields, filepath.Join(parentPath, name))
+			files = append(files, item)
+		}
+	}
+	byName := func(a, b core.Item) int { return strings.Compare(a.Fields[0], b.Fields[0]) }
+	slices.SortFunc(dirs, byName)
+	slices.SortFunc(files, byName)
+	return append(dirs, files...)
+}
+
+// pickerFiles is a filesystem as the file picker sees one.
+var pickerFiles = []string{
+	"C:/Users/nelson/Documents/notes.txt",
+	"C:/Users/nelson/Documents/taxes 2025.pdf",
+	"C:/Users/nelson/Documents/drafts/",
+	"C:/Users/nelson/Downloads/setup.exe",
+	"C:/Users/nelson/AppData/Local/",
+	"C:/Program Files/at-home/",
+	"D:/repos/fzt/core/tree.go",
+	"D:/repos/fzt/README.md",
+	"D:/repos/fzt-picker/",
+	"D:/repos/my-homepage/index.html",
+	"D:/music/",
+}
+
+// picker is the file picker's options (fzt-picker's NewConfig), the mode in the title.
+func picker(foldersOnly bool, focusedDir string) Options {
+	title := " File picker"
+	if foldersOnly {
+		title = "󰉋 Folder picker"
+	}
+	return Options{
+		Title: title, Width: 70, Height: 14, Border: true, Header: []string{"Name"}, HidePalette: true,
+		ScopedView: true, FoldersOnly: foldersOnly, FocusedDir: focusedDir, Frontend: "picker",
+	}
 }
 
 func resize(w, h int) []suiteStep { return []suiteStep{{Resize: &[2]int{w, h}}} }
@@ -497,6 +602,11 @@ func writtenCases() []suiteCase {
 		{Name: "drawn: unicode in every column", Menu: "- {name: \"İstanbul\", description: \"日本語の説明 with ⸺ dashes\", action: i}\n- {name: \"e\u0301clair\", description: \"combining\", action: e}\n- {name: \"한국어\", description: \"🇰🇷 flag\", action: k}\n- {name: \"©\uFE0F and ©\", description: \"⌚\uFE0E watch\", action: c}\n", Options: boxed("ünï", 44, 12, "Name", "Description"), Steps: steps(keys("ist"), k("esc", "esc"), keys("han"), k("down", "down"), resize(21, 12))},
 		{Name: "drawn: titles the keys set", Menu: spotifyMenu, Options: Options{Title: "spt", Width: 60, Height: 16, Border: true, HidePalette: true}, Steps: steps(keys("ra"), k("esc"), keys("/search"), k("enter"), keys("j"), k("backspace"), keys("/go to top"), k("enter", "shift+backspace", "down"), keys("`hl"))},
 		{Name: "drawn: the / pop-up's search row titles its glyph", Menu: "- {name: session, tags: [br, session]}", Options: Options{Title: "fzt", Width: 54, Height: 5, Border: true, TitlePos: "center", HidePalette: true}, Steps: steps(k("end"), click(7), keys("cts"), k("left"), keys("r"), k("home", "end"), keys("e"), k("shift+down", "esc"), keys("u/r`j"), k("enter", "enter"), keys("a/j"))},
+		{Name: "picker: a file picker opens at its start folder", Files: pickerFiles, OS: "windows", Options: picker(false, "C:/Users/nelson/Documents"), Steps: steps(k("down", "down", "enter", "left", "left"), keys("dow"), k("enter", "down", "enter", "left"), keys(" "), k("right", "backspace", "backspace", "esc", "esc"))},
+		{Name: "picker: a folder picker picks with Enter", Files: pickerFiles, OS: "windows", Options: picker(true, "D:/repos"), Steps: steps(k("enter"), keys("pick"), k("enter", "tab", "enter", "left", "down", "right", "esc"), keys("my"), k("shift+enter"))},
+		{Name: "picker: a start folder that isn't there", Files: pickerFiles, OS: "windows", Options: picker(true, "D:/repos/gone/deeper"), Steps: steps(k("down", "up"), keys("f"), click(4, 3))},
+		{Name: "picker: from the drive roots", Files: pickerFiles, OS: "windows", Options: picker(false, ""), Steps: steps(k("right", "down", "right"), keys("nel"), k("tab", "enter", "down", "down", "down", "enter", "left", "left", "left", "left"), keys("d"), k("enter"), click(3), resize(30, 8), k("down"))},
+		{Name: "picker: lazy folders in the tree view", Files: pickerFiles, OS: "windows", Options: Options{Title: "fzt", Width: 60, Height: 16, Border: true, HidePalette: true, FocusedDir: "D:/repos/fzt"}, Steps: steps(k("down", "enter", "down", "right"), keys("tree"), k("enter", "esc", "esc", "esc", "up", "up", "enter"), keys("set"), k("enter"))},
 	}
 }
 
