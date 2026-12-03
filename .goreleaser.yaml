@@ -17,15 +17,18 @@ builds:
     flags: [-p=4, -trimpath]
     ldflags: >-
       -s -w
-      {{ if isEnvSet "VERSION" }}-X main.version={{ .Env.VERSION }}{{ end }}
-      {{ if isEnvSet "GITHUB_REPOSITORY" }}-X main.buildRepo={{ .Env.GITHUB_REPOSITORY }}{{ end }}
-      {{ if isEnvSet "GITHUB_SERVER_URL" }}-X main.buildServer={{ .Env.GITHUB_SERVER_URL }}{{ end }}
-      -X main.buildTime={{ .Now.UTC.Format "2006-01-02T15:04:05.000Z" }}
+      {{ if isEnvSet "VERSION" }}-X github.com/romaine-life/fzt-terminal/app/fzt.version={{ .Env.VERSION }}{{ end }}
+      {{ if isEnvSet "GITHUB_REPOSITORY" }}-X github.com/romaine-life/fzt-terminal/app/fzt.buildRepo={{ .Env.GITHUB_REPOSITORY }}{{ end }}
+      {{ if isEnvSet "GITHUB_SERVER_URL" }}-X github.com/romaine-life/fzt-terminal/app/fzt.buildServer={{ .Env.GITHUB_SERVER_URL }}{{ end }}
+      -X github.com/romaine-life/fzt-terminal/app/fzt.buildTime={{ .Now.UTC.Format "2006-01-02T15:04:05.000Z" }}
 
-  # The measuring command that times fzt's engine in process against a fresh fzt.exe in a
-  # tmux pane (FT-18); at-tmux is Windows only, so it is too.
+  # The measuring command that times fzt's engine in process (FT-18); Windows only. Its
+  # version is its own main package's.
   - <<: *build
     id: fztbench
     main: ./cmd/fztbench
     binary: fztbench-windows-amd64
     targets: [windows_amd64_v1]
+    ldflags: >-
+      -s -w
+      {{ if isEnvSet "VERSION" }}-X main.version={{ .Env.VERSION }}{{ end }}

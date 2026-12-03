@@ -1,19 +1,20 @@
-package main
+package fzt
 
 import (
-	"errors"
+	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+
+	at "forgejo.romaine.life/romaine-life/at-protocol/gen/go"
 )
 
 // --pane puts the picker in front of the person from a program that has no
-// terminal of its own, such as a Claude session's shell: fzt opens a tmux
-// split under the pane it runs in (TMUX_PANE), runs itself there with the
+// terminal of its own, such as a Claude session's shell: fzt asks the world
+// for a split under the pane it runs in (the request's caller), runs itself there with the
 // same flags, waits for that process to end, and prints its answer and
 // returns its exit code as if it had run here. The split reads the input and
 // writes its answer, errors and exit code in a folder of its own (--pane-io).
@@ -88,26 +89,27 @@ func paneArgs(args []string) []string {
 	return out
 }
 
-// runInPane runs fzt with args in a split under TMUX_PANE, lines as its
-// input (nil with --yaml, which the split loads from the same folder), and
-// returns its exit code once the split's fzt has ended.
+// runInPane runs fzt with args in a split under the pane this fzt runs in,
+// lines as its input (nil with --yaml, which the split loads from the same
+// folder), and returns its exit code once the split's fzt has ended.
 func runInPane(args []string, lines []string) int {
 	if !paneSupported {
 		fail("--pane works on Windows only", "--pane on an unsupported system")
 	}
-	target := os.Getenv("TMUX_PANE")
-	if target == "" {
-		fail("--pane runs fzt in a tmux split, and this isn't running in tmux (TMUX_PANE isn't set)", "--pane outside tmux")
-	}
-	self, err := os.Executable()
+	w, err := connect()
 	if err != nil {
-		fail("can't find fzt's own program: "+err.Error(), "--pane couldn't find its program")
+		fail("--pane runs fzt in a split, and the world isn't there: "+err.Error(), "--pane outside the world")
+	}
+	defer w.Close()
+	pane, height, err := callerPane(w)
+	if err != nil {
+		fail("--pane runs fzt in a split, and this isn't running in a pane of the world: "+err.Error(), "--pane outside a pane")
 	}
 	dir, err := os.MkdirTemp("", "fzt-pane-")
 	if err != nil {
 		fail("can't make the --pane folder: "+err.Error(), "--pane couldn't make its folder")
 	}
-	code, shown, logged := splitAndWait(target, self, dir, args, lines)
+	code, shown, logged := splitAndWait(w, pane, paneHeight(height, len(lines)), self(), dir, args, lines)
 	os.RemoveAll(dir)
 	if shown != "" {
 		fail(shown, logged)
@@ -115,9 +117,19 @@ func runInPane(args []string, lines []string) int {
 	return code
 }
 
+// splitRequest is the split under pane that runs program in cwd.
+func splitRequest(pane uint32, height int, cwd string, program []string) *at.SplitWindow {
+	return &at.SplitWindow{
+		Target:    paneTarget(pane),
+		Direction: at.SplitDirection_SPLIT_BELOW,
+		Size:      &at.Size{Size: &at.Size_Cells{Cells: uint32(height)}},
+		Program:   &at.Program{Argv: program, WorkingDirectory: cwd},
+	}
+}
+
 // splitAndWait does runInPane's work in dir, which the caller removes. A
 // failure comes back as fail's two texts.
-func splitAndWait(target, self, dir string, args, lines []string) (code int, shown, logged string) {
+func splitAndWait(w world, pane uint32, height int, self []string, dir string, args, lines []string) (code int, shown, logged string) {
 	input := strings.Join(lines, "\n")
 	if err := os.WriteFile(filepath.Join(dir, paneIn), []byte(input), 0o600); err != nil {
 		return 0, "can't write the --pane input: " + err.Error(), "--pane couldn't write its input"
@@ -125,25 +137,25 @@ func splitAndWait(target, self, dir string, args, lines []string) (code int, sho
 	if err := os.WriteFile(filepath.Join(dir, paneCaller), []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
 		return 0, "can't write the --pane input: " + err.Error(), "--pane couldn't write its input"
 	}
-	split := []string{"split-window", "-v", "-t", target, "-l", strconv.Itoa(paneHeight(target, len(lines))),
-		"-P", "-F", "#{pane_id} #{pane_pid}"}
-	if cwd, err := os.Getwd(); err == nil {
-		split = append(split, "-c", cwd)
-	}
-	program := append(append([]string{self}, args...), "--pane-io", dir)
-	split = append(split, tmuxProgram(program)...)
-	out, err := exec.Command("tmux", split...).Output()
+	cwd, _ := os.Getwd()
+	program := append(append(append([]string{}, self...), args...), "--pane-io", dir)
+	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
+	defer cancel()
+	split, err := w.SplitWindow(ctx, splitRequest(pane, height, cwd, program))
 	if err != nil {
-		return 0, "tmux couldn't open the split: " + tmuxError(err), "--pane: tmux couldn't open the split"
+		return 0, "the world couldn't open the split: " + err.Error(), "--pane: the world couldn't open the split"
 	}
-	var paneID string
-	var pid int
-	if _, err := fmt.Sscan(string(out), &paneID, &pid); err != nil {
-		return 0, fmt.Sprintf("tmux didn't say which split it opened (%q)", strings.TrimSpace(string(out))), "--pane: no pane id from tmux"
+	id := split.GetPane().GetId()
+	// A restore brings the split back as a shell, never as this checklist,
+	// whose folder will be gone.
+	mark := &at.SetOption{Scope: at.OptionScope_OPTION_SCOPE_PANE, Target: paneTarget(id), Name: "@session-set-shell", Value: &at.Value{Value: &at.Value_Text{Text: "1"}}}
+	_ = w.SetOption(ctx, mark)
+	pidField := &at.FieldRef{Field: &at.FieldRef_Known{Known: at.Field_FIELD_PANE_PID}}
+	r, err := w.Query(ctx, &at.Query{Target: paneTarget(id), Fields: []*at.FieldRef{pidField}})
+	if err != nil {
+		return 0, "the world didn't say which process the split runs: " + err.Error(), "--pane: no process for the split"
 	}
-	// A tmux restore brings the split back as a shell, never as this
-	// checklist, whose folder will be gone.
-	exec.Command("tmux", "set-option", "-p", "-t", paneID, "@session-set-shell", "1").Run()
+	pid := int(recordValue(r, pidField).GetNumber())
 
 	if err := waitForProcess(pid); err != nil {
 		return 0, "can't wait for the split's fzt: " + err.Error(), "--pane couldn't wait for its split"
@@ -166,25 +178,11 @@ func splitAndWait(target, self, dir string, args, lines []string) (code int, sho
 }
 
 // paneHeight fits the split to the list: a row per line plus the frame,
-// between 8 rows and half the pane it splits.
-func paneHeight(target string, rows int) int {
+// between 8 rows and half the pane it splits, total rows high (0: unknown).
+func paneHeight(total, rows int) int {
 	h := rows + 7 // border, search box, padding
-	out, err := exec.Command("tmux", "display-message", "-p", "-t", target, "#{pane_height}").Output()
-	if err != nil {
-		return max(h, 8)
-	}
-	total, err := strconv.Atoi(strings.TrimSpace(string(out)))
-	if err != nil {
+	if total <= 0 {
 		return max(h, 8)
 	}
 	return max(min(h, total/2), 8)
-}
-
-// tmuxError is tmux's own message for a failed command.
-func tmuxError(err error) string {
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) && len(exitErr.Stderr) > 0 {
-		return strings.TrimSpace(string(exitErr.Stderr))
-	}
-	return err.Error()
 }

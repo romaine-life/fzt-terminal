@@ -1,4 +1,4 @@
-package main
+package fzt
 
 import (
 	"os/exec"
@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-// The release suite stamps main.version (pipeline-templates suites/go/build.mjs); --version
+// The release suite stamps app/fzt.version (pipeline-templates suites/go/build.mjs); --version
 // prints it as render.Version.
 func TestVersionPrintsTheStampedRelease(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "fzt.exe")
-	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=v0.1.999", "-o", bin, ".").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-ldflags", "-X github.com/romaine-life/fzt-terminal/app/fzt.version=v0.1.999", "-o", bin, "../../cmd/fzt").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
 	out, err := exec.Command(bin, "--version").Output()

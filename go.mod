@@ -8,12 +8,17 @@ require (
 	github.com/romaine-life/fzt v0.2.124
 	github.com/romaine-life/fzt-frontend v0.1.105
 	github.com/romaine-life/logline v0.1.6
-	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.47.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
+	golang.org/x/sys v0.50.0 // indirect
+	google.golang.org/protobuf v1.36.6 // indirect
+)
+
+require (
+	forgejo.romaine.life/romaine-life/at-protocol v0.0.0
 	forgejo.romaine.life/romaine-life/auth-client v0.1.0 // indirect
 	forgejo.romaine.life/romaine-life/netclient v0.1.1 // indirect
 	github.com/99designs/go-keychain v0.0.0-20191008050251-8e49817e8af4 // indirect
@@ -27,3 +32,7 @@ require (
 	github.com/mtibben/percent v0.2.1 // indirect
 	golang.org/x/text v0.43.0 // indirect
 )
+
+// LOCAL ONLY (ATT-55): the world's language from its worktree until at-protocol is
+// tagged; the join replaces this with a version before anything lands.
+replace forgejo.romaine.life/romaine-life/at-protocol => D:/repos/at-protocol/.claude/worktrees/att-55-language-merged

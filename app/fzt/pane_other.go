@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package fzt
 
 import "errors"
 
@@ -11,5 +11,3 @@ const paneSupported = false
 func waitForProcess(pid int) error {
 	return errors.New("--pane works on Windows only")
 }
-
-func tmuxProgram(argv []string) []string { return argv }
