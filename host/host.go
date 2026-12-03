@@ -25,6 +25,17 @@ type Options struct {
 	Version string `json:"version"`
 	// The host's own commands, listed first in the `:` palette
 	Commands []Command `json:"commands"`
+	// How the menu is drawn, for the shared cases' screens (the Rust fzt's renderer is held
+	// to this one's by them): a border with the title on it, where the title sits, a label
+	// on the border, column headers, no `:` palette, no search box, and only as tall as the
+	// rows need.
+	Border        bool     `json:"border,omitempty"`
+	TitlePos      string   `json:"titlePos,omitempty"`
+	Label         string   `json:"label,omitempty"`
+	Header        []string `json:"header,omitempty"`
+	HidePalette   bool     `json:"hidePalette,omitempty"`
+	HidePromptBar bool     `json:"hidePromptBar,omitempty"`
+	FitHeight     bool     `json:"fitHeight,omitempty"`
 }
 
 // Command is a host command in the `:` palette. Picking it returns a "command" result with its
@@ -86,7 +97,16 @@ func Open(menu string, opts Options) (*Session, error) {
 	for i, c := range opts.Commands {
 		commands[i] = core.CommandItem{Name: c.Name, Description: c.Description, Action: c.Action}
 	}
+	if len(opts.Header) > 0 {
+		items = append([]core.Item{{Fields: opts.Header, Depth: -1}}, items...)
+	}
 	cfg := tui.Config{
+		Border:           opts.Border,
+		TitlePos:         opts.TitlePos,
+		Label:            opts.Label,
+		HidePalette:      opts.HidePalette,
+		HidePromptBar:    opts.HidePromptBar,
+		FitHeight:        opts.FitHeight,
 		TreeMode:         true,
 		Tiered:           true,
 		DepthPenalty:     5,
@@ -95,6 +115,9 @@ func Open(menu string, opts Options) (*Session, error) {
 		FrontendVersion:  opts.Version,
 		FrontendCommands: commands,
 		EnvTags:          []string{"host"},
+	}
+	if len(opts.Header) > 0 {
+		cfg.HeaderLines = 1
 	}
 	return &Session{sess: tui.NewTreeSession(items, cfg, opts.Width, opts.Height)}, nil
 }
@@ -119,6 +142,12 @@ func (s *Session) Key(ev KeyEvent) (Frame, error) {
 	}
 	_, action := s.sess.HandleKeyResult(key, ch, ev.Shift)
 	return s.frame(s.result(action)), nil
+}
+
+// Click handles a click on row y of the drawn frame.
+func (s *Session) Click(y int) Frame {
+	_, action := s.sess.ClickRowResult(y)
+	return s.frame(s.result(action))
 }
 
 // Prompt switches the text box to free text, for the entry just picked.

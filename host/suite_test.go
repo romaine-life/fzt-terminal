@@ -15,6 +15,10 @@ package host
 // FZT_SUITE_FUZZ fresh random cases to FZT_SUITE_OUT and replay that file in the Rust
 // fzt (FZT_SUITE_FILE=<file> cargo test --test host_cases). FZT_SUITE_DUMP=<case name>
 // prints that case's frames, to compare with the Rust fzt's when they differ.
+//
+// Each answer also records the screen the session draws then (Screens): the hash of its
+// ANSI text and cursor, drawn again with the title's flash left out, since the flash lasts
+// a set time after a key. The Rust fzt's renderer must draw every one identically (ATT-68).
 
 import (
 	"crypto/sha256"
@@ -56,19 +60,33 @@ type suiteCase struct {
 	// digits of the SHA-256 of the frame's JSON as encoding/json writes it, or "error" where
 	// fzt refused.
 	Want []string `json:"want"`
+	// Screens is the screen drawn with each answer (screenHash), or "error" where fzt
+	// refused to open the menu. Cases recorded before the renderer was shared have none.
+	Screens []string `json:"screens,omitempty"`
 }
 
 type suiteStep struct {
 	Key    *KeyEvent `json:"key,omitempty"`
 	Resize *[2]int   `json:"resize,omitempty"`
 	Prompt *Prompt   `json:"prompt,omitempty"`
+	// Click is a click on that row of the drawn frame.
+	Click *int `json:"click,omitempty"`
 }
 
 const refused = "error"
 
+// screenHash is the screen the session draws now, its title's flash left out: the first 16
+// hex digits of the SHA-256 of "<cursor x> <cursor y>\n" and the screen's ANSI text.
+func screenHash(s *Session) string {
+	s.sess.State().PulseUntil = 0
+	f := s.sess.Render()
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%d %d\n%s", f.CursorX, f.CursorY, f.ANSI)))
+	return hex.EncodeToString(sum[:8])
+}
+
 // play opens the case's menu and takes its steps, answering each as the Rust fzt must, and
-// with dump prints each frame's JSON.
-func play(c suiteCase, dump func(string)) []string {
+// with dump prints each frame's JSON. It returns the frames' hashes and the screens'.
+func play(c suiteCase, dump func(string)) ([]string, []string) {
 	answer := func(f Frame) string {
 		data, err := json.Marshal(f)
 		if err != nil {
@@ -82,25 +100,31 @@ func play(c suiteCase, dump func(string)) []string {
 	}
 	s, err := Open(c.Menu, c.Options)
 	if err != nil {
-		return []string{refused}
+		return []string{refused}, []string{refused}
 	}
 	wants := []string{answer(s.Frame())}
+	screens := []string{screenHash(s)}
 	for _, st := range c.Steps {
 		switch {
 		case st.Key != nil:
 			f, err := s.Key(*st.Key)
 			if err != nil {
 				wants = append(wants, refused)
-				continue
+			} else {
+				wants = append(wants, answer(f))
 			}
-			wants = append(wants, answer(f))
 		case st.Resize != nil:
 			wants = append(wants, answer(s.Resize(st.Resize[0], st.Resize[1])))
 		case st.Prompt != nil:
 			wants = append(wants, answer(s.Prompt(*st.Prompt)))
+		case st.Click != nil:
+			wants = append(wants, answer(s.Click(*st.Click)))
+		default:
+			continue
 		}
+		screens = append(screens, screenHash(s))
 	}
-	return wants
+	return wants, screens
 }
 
 func readSuite(t *testing.T, path string) suiteFile {
@@ -169,7 +193,7 @@ func TestSharedCases(t *testing.T) {
 		}
 		written := suiteFile{About: aboutWritten, EngineVersion: suiteVersion, Cases: writtenCases()}
 		for i := range written.Cases {
-			written.Cases[i].Want = play(written.Cases[i], nil)
+			written.Cases[i].Want, written.Cases[i].Screens = play(written.Cases[i], nil)
 		}
 		writeSuite(t, filepath.Join(dir, "testdata", "host", "cases.json"), written)
 		writeSuite(t, filepath.Join(dir, "testdata", "host", "random.json"), recordRandom(1, randomCases))
@@ -183,7 +207,7 @@ func TestSharedCases(t *testing.T) {
 			if c.Name == os.Getenv("FZT_SUITE_DUMP") {
 				dump = func(frame string) { t.Log(frame) }
 			}
-			got := play(c, dump)
+			got, screens := play(c, dump)
 			if len(got) != len(c.Want) {
 				t.Errorf("%s: %q answered %d times, recorded %d", name, c.Name, len(got), len(c.Want))
 				continue
@@ -191,6 +215,15 @@ func TestSharedCases(t *testing.T) {
 			for i := range got {
 				if got[i] != c.Want[i] {
 					t.Errorf("%s: %q, %s: answered %s, recorded %s", name, c.Name, stepName(c, i), got[i], c.Want[i])
+					break
+				}
+			}
+			if len(c.Screens) == 0 {
+				continue
+			}
+			for i := range screens {
+				if i >= len(c.Screens) || screens[i] != c.Screens[i] {
+					t.Errorf("%s: %q, %s: drew screen %s, recorded %v", name, c.Name, stepName(c, i), screens[i], c.Screens)
 					break
 				}
 			}
@@ -246,6 +279,14 @@ func steps(parts ...[]suiteStep) []suiteStep {
 func resize(w, h int) []suiteStep { return []suiteStep{{Resize: &[2]int{w, h}}} }
 
 func prompt(p Prompt) []suiteStep { return []suiteStep{{Prompt: &p}} }
+
+func click(rows ...int) []suiteStep {
+	var out []suiteStep
+	for _, r := range rows {
+		out = append(out, suiteStep{Click: &r})
+	}
+	return out
+}
 
 const spotifyMenu = `
 - name: "radio"
@@ -351,6 +392,41 @@ func mail() Options {
 
 func plain(h int) Options { return Options{Title: "fzt", Width: 50, Height: h} }
 
+// boxed is a menu drawn in a border with its title, as fzt-emoji and fzt-browser draw it.
+func boxed(title string, w, h int, header ...string) Options {
+	return Options{Title: title, Width: w, Height: h, Border: true, Header: header}
+}
+
+const emojiMenu = `
+- name: "Smileys & Emotion"
+  children:
+    - name: "face smiling"
+      children:
+        - {name: "😀 grinning face", description: "face | grin | grinning face"}
+        - {name: "😄 grinning face with smiling eyes", description: "eye | face | mouth | open | smile"}
+        - {name: "🙂 slightly smiling face", description: "face | smile"}
+    - name: "face affection"
+      children:
+        - {name: "😍 smiling face with heart-eyes", description: "eye | face | love | smile"}
+- name: "People & Body"
+  children:
+    - name: "hand fingers open"
+      children:
+        - {name: "👋 waving hand", description: "hand | wave | waving"}
+        - {name: "👍🏽 thumbs up: medium skin tone", description: "+1 | hand | thumb | up"}
+    - name: "family"
+      children:
+        - {name: "👨‍👩‍👧 family: man, woman, girl", description: "family | man | woman | girl"}
+- name: "Flags"
+  children:
+    - name: "country flag"
+      children:
+        - {name: "🇺🇸 flag: United States", description: "flag"}
+        - {name: "🇯🇵 flag: Japan", description: "flag | 日本"}
+`
+
+const iconTitle = "\U000F024B Folder picker  pick a folder"
+
 func writtenCases() []suiteCase {
 	return []suiteCase{
 		{Name: "open", Menu: spotifyMenu, Options: spt()},
@@ -398,12 +474,36 @@ func writtenCases() []suiteCase {
 		{Name: "unicode names", Menu: "- {name: Ünïcode, action: u}\n- {name: ſtar, action: s}\n- {name: İstanbul, action: i}\n- {name: Straße, action: st}\n- {name: \"emoji 🎵 song\", action: e}\n", Options: plain(12), Steps: steps(keys("ünï"), k("esc", "esc"), keys("star"), k("esc", "esc"), keys("ist"), k("tab", "esc", "esc"), keys("STRASSE"), k("esc", "esc"), keys("🎵"), k("enter"))},
 		{Name: "control characters in a query", Menu: mailMenu, Options: mail(), Steps: steps(keys("r\t<&> "), k("enter"))},
 		{Name: "space starts a search at the top", Menu: mailMenu, Options: mail(), Steps: steps(k("down", "down", "down"), keys(" "), k("backspace"), keys(" re"))},
+
+		// Drawn: the border, title, headers and the rest of the screen, as the apps on the
+		// Rust fzt's renderer draw them (ATT-68).
+		{Name: "drawn: the emoji picker", Menu: emojiMenu, Options: Options{Title: "Emoji", Width: 70, Height: 18, Border: true, Header: []string{"Emoji", "Keywords"}, HidePalette: true}, Steps: steps(keys("smil"), k("down", "down", "tab"), resize(30, 10), k("esc", "esc", "enter", "enter"), keys("thumbs"), k("enter"))},
+		{Name: "drawn: wide clusters at the right edge", Menu: emojiMenu, Options: Options{Title: "Emoji", Width: 24, Height: 14, Border: true, HidePalette: true}, Steps: steps(keys("flag"), k("down", "down"), resize(23, 14), resize(22, 14), keys(" japan"), resize(9, 5))},
+		{Name: "drawn: the browser's frame", Menu: spotifyMenu, Options: Options{Title: "fzh", Width: 80, Height: 20, Border: true, Header: []string{"Name", "Description"}, Label: "nelson", Frontend: "homepage", Version: "v1.2.3"}, Steps: steps(keys("ver"), k("down", "down"), keys(":"), k("enter", "down", "enter", "esc", "esc", "esc"), keys("whoami"), k("enter"))},
+		{Name: "drawn: titles left, center and right", Menu: mailMenu, Options: Options{Title: iconTitle, TitlePos: "center", Width: 50, Height: 12, Border: true, HidePalette: true}, Steps: steps(k("down", "shift+backspace", "shift+backspace"), resize(20, 12), resize(11, 12), resize(7, 12))},
+		{Name: "drawn: a title on the right with a label", Menu: mailMenu, Options: Options{Title: "tuimail", TitlePos: "right", Label: "work account with a long name", Width: 46, Height: 12, Border: true, HidePalette: true}, Steps: steps(keys("fo"), k("esc"), resize(30, 12), resize(12, 12))},
+		{Name: "drawn: clicks", Menu: spotifyMenu, Options: boxed("spt", 70, 20, "Name", "Description"), Steps: steps(click(6, 6, 7, 0, 3, 4, 40, 9), keys("/"), click(10, 2, 40), keys("/"), click(1))},
+		{Name: "drawn: clicks without a border", Menu: spotifyMenu, Options: spt(), Steps: steps(click(3, 3, 5, 4, 2, 100), keys("pla"), click(3), keys("/"), click(30, 3))},
+		{Name: "drawn: clicks in a checklist", Menu: checklistMenu, Options: boxed("fzt", 50, 14), Steps: steps(click(4, 5, 6, 7), k("enter"), click(8))},
+		{Name: "drawn: only as tall as the rows", Menu: spotifyMenu, Options: Options{Title: "fit", Width: 60, Height: 30, Border: true, FitHeight: true, Frontend: "spt"}, Steps: steps(k("down"), keys("/"), k("esc", "enter", "down"), keys("/"), k("esc"), resize(60, 6), keys("ra"))},
+		{Name: "drawn: no search box", Menu: spotifyMenu, Options: Options{Title: "nudge", Width: 60, Height: 12, HidePromptBar: true}, Steps: steps(keys("pla"), k("enter"), keys("/"), click(2), k("esc", "down"), click(1, 2))},
+		{Name: "drawn: a long list scrolls in a border", Menu: longMenu(), Options: boxed("long", 40, 12, "Item", "What"), Steps: steps(k("up", "up", "pgdn", "down"), keys("deep"), k("enter", "end", "home"), keys("leaf 1"), k("esc", "esc", "esc"), resize(40, 5), k("up"))},
+		{Name: "drawn: names cut outside the folder you entered", Menu: "- name: \"a folder with a rather long name\"\n  description: \"its description\"\n  children:\n    - {name: \"x\", description: \"short\", action: x}\n    - {name: \"a leaf whose name runs far past the column\", description: \"pushed right\", action: y}\n- {name: top, description: \"a top row\", action: t}\n", Options: boxed("cut", 60, 14, "Name", "Description"), Steps: steps(k("enter"), resize(40, 14), k("down"), keys("leaf"), k("esc", "esc", "esc"))},
+		{Name: "drawn: tags in a border", Menu: taggedMenu, Options: Options{Title: "tags", Width: 60, Height: 16, Border: true, Header: []string{"Name", "Description"}, Frontend: "tuimail"}, Steps: steps(keys(":tags"), k("enter"), keys("ses"), k("tab"), keys("zz"), k("backspace", "backspace", "backspace"), keys("n"), k("down"))},
+		{Name: "drawn: a checklist's count", Menu: checklistMenu, Options: boxed("fzt", 50, 12), Steps: steps(k("enter", "enter", "enter"), keys("unsub"), resize(24, 12))},
+		{Name: "drawn: a prompt with selected text", Menu: spotifyMenu, Options: boxed("spt", 40, 12), Steps: steps(prompt(Prompt{Mode: "rename", Action: "go", Icon: "♪", Placeholder: "new name…"}), keys("a very long name that runs past the box 🎵 end"), k("left", "left", "home", "end"), resize(20, 12))},
+		{Name: "drawn: the / pop-up in a border", Menu: spotifyMenu, Options: Options{Title: "spt", Width: 70, Height: 24, Border: true, Header: []string{"Name", "Description"}, Frontend: "spt"}, Steps: steps(k("down", "down"), keys("/"), keys("open"), k("backspace", "backspace", "backspace", "backspace", "down", "down"), resize(30, 24), resize(70, 9), keys("/"), keys("`/"))},
+		{Name: "drawn: a tiny frame", Menu: spotifyMenu, Options: Options{Title: "t", Width: 4, Height: 3, Border: true}, Steps: steps(k("down"), resize(1, 1), resize(0, 0), resize(2, 9), keys("/"), resize(3, 2))},
+		{Name: "drawn: unicode in every column", Menu: "- {name: \"İstanbul\", description: \"日本語の説明 with ⸺ dashes\", action: i}\n- {name: \"e\u0301clair\", description: \"combining\", action: e}\n- {name: \"한국어\", description: \"🇰🇷 flag\", action: k}\n- {name: \"©\uFE0F and ©\", description: \"⌚\uFE0E watch\", action: c}\n", Options: boxed("ünï", 44, 12, "Name", "Description"), Steps: steps(keys("ist"), k("esc", "esc"), keys("han"), k("down", "down"), resize(21, 12))},
+		{Name: "drawn: titles the keys set", Menu: spotifyMenu, Options: Options{Title: "spt", Width: 60, Height: 16, Border: true, HidePalette: true}, Steps: steps(keys("ra"), k("esc"), keys("/search"), k("enter"), keys("j"), k("backspace"), keys("/go to top"), k("enter", "shift+backspace", "down"), keys("`hl"))},
+		{Name: "drawn: the / pop-up's search row titles its glyph", Menu: "- {name: session, tags: [br, session]}", Options: Options{Title: "fzt", Width: 54, Height: 5, Border: true, TitlePos: "center", HidePalette: true}, Steps: steps(k("end"), click(7), keys("cts"), k("left"), keys("r"), k("home", "end"), keys("e"), k("shift+down", "esc"), keys("u/r`j"), k("enter", "enter"), keys("a/j"))},
 	}
 }
 
 // -- Random cases --
 
 var names = []string{
+	"😀 grinning face", "日本", "👍🏽 thumbs up", "a name long enough to run past the description column",
 	"reply", "Reply all", "forward", "string lab", "string-lab", "radio", "ambient electronic",
 	"search", "git", "prune", "git prune", "on", "off", "whoami", "version", "Ünïcode", "ſtar",
 	"KELVIN", "tags", "tmux", "session", "a", "ab", "abc", ":", "x-y z", "logs", "dark mode",
@@ -487,6 +587,8 @@ func genSteps(r *rand.Rand) []suiteStep {
 			out = append(out, k("enter")...)
 		case x < 96:
 			out = append(out, resize(10+r.IntN(110), r.IntN(30))...)
+		case x < 97:
+			out = append(out, click(r.IntN(32)-1)...)
 		case x < 98:
 			out = append(out, prompt(Prompt{Mode: pick(r, []string{"search", "rename"}), Action: pick(r, []string{"go", ""}), Icon: pick(r, []string{"", "♪"}), Placeholder: pick(r, []string{"", "type…"})})...)
 		default:
@@ -501,7 +603,19 @@ func randomCase(r *rand.Rand, i int) suiteCase {
 	if err != nil {
 		panic(err)
 	}
-	opts := Options{Title: pick(r, []string{"fzt", "spt", ""}), Width: 10 + r.IntN(110), Height: r.IntN(30)}
+	opts := Options{Title: pick(r, []string{"fzt", "spt", "", "\U000F024B Folder picker", "👨‍👩‍👧 family title that runs long"}), Width: 10 + r.IntN(110), Height: r.IntN(30)}
+	// How it's drawn. The border shows the title, which the palette's validate row sets
+	// from this machine's sign-in, so a bordered menu has no palette.
+	if r.IntN(2) == 0 {
+		opts.Border, opts.HidePalette = true, true
+		opts.TitlePos = pick(r, []string{"", "center", "right"})
+		opts.Label = pick(r, []string{"", "", "nelson", "a label longer than most frames"})
+	}
+	if r.IntN(3) == 0 {
+		opts.Header = pick(r, [][]string{{"Name", "Description"}, {"Emoji", "Keywords"}, {"Name"}})
+	}
+	opts.HidePromptBar = r.IntN(10) == 0
+	opts.FitHeight = r.IntN(6) == 0
 	if r.IntN(3) != 0 {
 		opts.Frontend = pick(r, []string{"tuimail", "spt", "coach"})
 		opts.Version = pick(r, []string{"", "v1.2.3", "UNSET"})
@@ -517,7 +631,7 @@ func recordRandom(seed uint64, count int) suiteFile {
 	f := suiteFile{About: aboutRandom, EngineVersion: suiteVersion, Seed: seed}
 	for i := 0; i < count; i++ {
 		c := randomCase(r, i)
-		c.Want = play(c, nil)
+		c.Want, c.Screens = play(c, nil)
 		f.Cases = append(f.Cases, c)
 	}
 	return f
