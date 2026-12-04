@@ -5,9 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -282,7 +279,7 @@ func processAction(s *core.State, action string) string {
 				ctx.QueryExpanded = make(map[int]bool)
 				return ""
 			}
-			return cmdAction // "update", frontend action, etc.
+			return cmdAction // a frontend action
 		}
 		// States inspector: outside the : palette, an action-carrying leaf
 		// would normally exit the picker. When the banner is on we suppress
@@ -484,15 +481,6 @@ func applyFrontendConfig(s *core.State, cfg Config) {
 	if len(cfg.EnvTags) > 0 {
 		s.EnvTags = cfg.EnvTags
 	}
-	if cfg.UpdateRepo != "" {
-		s.UpdateRepo = cfg.UpdateRepo
-	}
-	if cfg.UpdateAssetPrefix != "" {
-		s.UpdateAssetPrefix = cfg.UpdateAssetPrefix
-	}
-	if cfg.UpdateBinaryName != "" {
-		s.UpdateBinaryName = cfg.UpdateBinaryName
-	}
 }
 
 // runWithSession renders directly to a tcell screen, supporting tree mode + search switching.
@@ -511,8 +499,7 @@ func runWithSession(screen tcell.Screen, items []core.Item, cfg Config) (Pick, e
 // elsewhere and reaches the menu through live. setup, if set, runs once
 // before the first frame, for state the frontend restores. Escape at the top
 // clears the search, and the cancel then goes to onPick; the frontend ends the
-// menu with live.Close. RunLoop returns after Close, or never on a
-// self-update, which exits the process.
+// menu with live.Close. RunLoop returns after Close.
 func RunLoop(items []core.Item, cfg Config, setup func(*Live), onPick func(Pick, *Live)) error {
 	screen, err := tcell.NewScreen()
 	if err != nil {
@@ -764,11 +751,6 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 			if pending == "" && pendingInput(s) != "" {
 				inputItem = r.Item
 			}
-			if action == "update" {
-				screen.Fini()
-				RunUpdate(s)
-				os.Exit(0)
-			}
 			if pick, ok := endingPick(action, r); ok && end(pick) {
 				return
 			}
@@ -827,11 +809,6 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 			action := processAction(s, r.Action)
 			if pending == "" && pendingInput(s) != "" {
 				inputItem = r.Item
-			}
-			if action == "update" {
-				screen.Fini()
-				RunUpdate(s)
-				os.Exit(0)
 			}
 			if pick, ok := endingPick(action, r); ok && end(pick) {
 				return
@@ -1110,97 +1087,6 @@ func drawBorderSides(c render.Canvas, w, topY, bottomY int) {
 		c.SetContent(0, y, '\u2502', nil, style)
 		c.SetContent(w-1, y, '\u2502', nil, style)
 	}
-}
-
-// RunUpdate downloads the latest release of the consumer binary from GitHub
-// if a newer version exists. Reads State.UpdateRepo / UpdateAssetPrefix /
-// UpdateBinaryName to know which repo + asset to pull; falls back to fzt
-// defaults when unset.
-//
-// The caller (tui.Run) typically os.Exit()s right after — which closes the
-// terminal window if fzt-automate was launched as a one-shot. defer a
-// "Press Enter to continue" when stderr is attached to a TTY so the status
-// output stays readable; scripted invocations (stderr redirected) skip the
-// pause and exit immediately.
-func RunUpdate(s *core.State) {
-	defer PauseIfInteractive()
-
-	repo := "romaine-life/fzt"
-	assetPrefix := "fzt"
-	binaryName := "fzt"
-	if s != nil {
-		if s.UpdateRepo != "" {
-			repo = s.UpdateRepo
-		}
-		if s.UpdateAssetPrefix != "" {
-			assetPrefix = s.UpdateAssetPrefix
-		}
-		if s.UpdateBinaryName != "" {
-			binaryName = s.UpdateBinaryName
-		}
-	}
-
-	current := render.Version
-	fmt.Fprintf(os.Stderr, "Current: %s\n", current)
-
-	// Get latest release tag
-	cmd := exec.Command("gh", "release", "view", "--repo", repo, "--json", "tagName", "--jq", ".tagName")
-	out, err := cmd.Output()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to check latest release: %v\n", err)
-		return
-	}
-	latest := strings.TrimSpace(string(out))
-	fmt.Fprintf(os.Stderr, "Latest:  %s\n", latest)
-
-	if current == latest {
-		fmt.Fprintf(os.Stderr, "Already up to date.\n")
-		return
-	}
-
-	goos := runtime.GOOS
-	goarch := runtime.GOARCH
-	asset := fmt.Sprintf("%s-%s-%s", assetPrefix, goos, goarch)
-	if goos == "windows" {
-		asset += ".exe"
-	}
-
-	self, err := os.Executable()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Cannot determine executable path: %v\n", err)
-		return
-	}
-	dest := filepath.Dir(self)
-
-	fmt.Fprintf(os.Stderr, "Downloading %s...\n", asset)
-	dl := exec.Command("gh", "release", "download", "--repo", repo, "--pattern", asset, "--dir", dest, "--clobber")
-	dl.Stdout = os.Stderr
-	dl.Stderr = os.Stderr
-	if err := dl.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Update failed: %v\n", err)
-		return
-	}
-
-	final := filepath.Join(dest, binaryName)
-	if goos == "windows" {
-		final += ".exe"
-	}
-	downloaded := filepath.Join(dest, asset)
-	if downloaded != final {
-		// On Windows the running exe is locked, but renaming it is allowed.
-		// Move the old binary out of the way first, then rename the new one in.
-		old := final + ".old"
-		os.Remove(old)
-		os.Rename(final, old)
-		if err := os.Rename(downloaded, final); err != nil {
-			fmt.Fprintf(os.Stderr, "Rename failed: %v\n", err)
-			os.Rename(old, final) // restore
-			return
-		}
-		os.Remove(old)
-	}
-
-	fmt.Fprintf(os.Stderr, "Updated: %s -> %s\n", current, latest)
 }
 
 // PauseIfInteractive blocks on Enter if stderr is attached to a TTY.
