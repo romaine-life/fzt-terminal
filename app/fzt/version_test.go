@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"forgejo.romaine.life/romaine-life/buildinfo"
+	"github.com/romaine-life/fzt/render"
 )
 
 // The release suite stamps buildinfo.version (pipeline-templates suites/go/build.mjs); --version
@@ -20,5 +23,14 @@ func TestVersionPrintsTheStampedRelease(t *testing.T) {
 	}
 	if got := strings.TrimSpace(string(out)); got != "v0.1.999" {
 		t.Fatalf("--version printed %q", got)
+	}
+}
+
+// A build with no release (this test's, or ordos built from fzt-terminal's folder) says so
+// in buildinfo's words, as every Go role does, never "UNSET".
+func TestAnUnstampedBuildSaysSoAsBuildinfoDoes(t *testing.T) {
+	setVersion()
+	if render.Version != buildinfo.Version() || render.Version == "UNSET" || render.Version == "" {
+		t.Fatalf("render.Version %q, buildinfo %q", render.Version, buildinfo.Version())
 	}
 }
