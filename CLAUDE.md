@@ -144,7 +144,6 @@ All key/click handlers return an action string:
 - `""` -- handled internally (version toggle, validate, updatetimer, sync, scope change)
 - `"cancel"` -- user quit (Escape from root)
 - `"select:<output>"` -- leaf selected. Output is the formatted item fields per AcceptNth.
-- `"update"` -- user selected the fzt self-update command
 - `"loaded"` -- load-* command completed (auto-syncs and exits)
 - `"unloaded"` -- unload command completed (clears cache and exits)
 - Any other string -- frontend command action (e.g., `"edit"`, `"copy-yaml"`)
