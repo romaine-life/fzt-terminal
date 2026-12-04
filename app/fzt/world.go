@@ -2,7 +2,7 @@ package fzt
 
 // fzt --pane asks the world (ordos) for its split in the world's own language:
 // typed requests to the sessions role, answered with typed values (ATT-55). It
-// never runs tmux and reads no TMUX variable: the sessions role finds the pane
+// runs no command program and reads no TMUX variable: the sessions role finds the pane
 // a request comes from by the caller's process (Target.caller).
 
 import (

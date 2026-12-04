@@ -264,7 +264,7 @@ func processAction(s *core.State, action string) string {
 		// root lands here too — otherwise the raw "select:<name>" leaks
 		// to the shell and trips things like PowerShell's `?` alias for
 		// Where-Object. Every palette item carries Palette=true; a host's
-		// own injected rows (fzt-automate's tmux folder) don't, and are
+		// own injected rows (fzt-automate's palette folder) don't, and are
 		// picked like any other row.
 		if item.Palette {
 			cmdAction := frontend.HandleCommandAction(s, item)
@@ -432,7 +432,7 @@ func Run(items []core.Item, cfg Config) (Pick, error) {
 
 // RunOn is Run on a screen the caller made and has not started, such as one
 // over a terminal that isn't this process's own: a program that stays running
-// and draws menus for tmux makes one for each menu it is asked for. RunOn
+// and draws menus for the sessions role makes one for each menu it is asked for. RunOn
 // starts the screen and ends it before returning.
 func RunOn(screen tcell.Screen, items []core.Item, cfg Config) (Pick, error) {
 	stop, err := startScreen(screen)

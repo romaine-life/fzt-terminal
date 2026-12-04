@@ -26,7 +26,7 @@ func fakeWorld(t *testing.T) *worldtest.Fake {
 				rec.Values = append(rec.Values, fr.Is(v))
 			}
 			return rec, nil
-		case *at.SplitWindow:
+		case *at.PaneSplit:
 			return &at.NewPaneAnswer{Pane: &at.PaneId{Id: 8}}, nil
 		}
 		return nil, nil
@@ -49,7 +49,7 @@ func TestCallerPaneAsksForTheCaller(t *testing.T) {
 func TestSplitRequest(t *testing.T) {
 	program := []string{`C:\Program Files\ordos\ordos.exe`, "fzt", "--tiered", "--pane-io", `C:\tmp\fzt-pane-1`}
 	got := splitRequest(7, paneHeight(40, 3), `D:\repos\x`, program)
-	want := &at.SplitWindow{
+	want := &at.PaneSplit{
 		Target:    at.PaneTarget(7),
 		Direction: at.SplitDirection_SPLIT_BELOW,
 		Size:      &at.Size{Size: &at.Size_Cells{Cells: 10}},

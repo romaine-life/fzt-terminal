@@ -7,7 +7,7 @@ import (
 	"github.com/romaine-life/fzt/core"
 )
 
-// A tree row is drawn in the colours its input gave (a tmux window by its
+// A tree row is drawn in the colours its input gave (a tab by its
 // Claude state, TMUX-205), keeping the selection's background, with a search
 // match highlighted over them; a row with none keeps the row's style.
 func TestDrawRowTextKeepsInputColours(t *testing.T) {

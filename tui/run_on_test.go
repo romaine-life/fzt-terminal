@@ -10,7 +10,7 @@ import (
 )
 
 // A menu runs on a screen its caller made, not the process's terminal: a
-// program that stays running draws each menu tmux asks for on one of its own.
+// program that stays running draws each menu the sessions role asks for on one of its own.
 func TestRunOnSuppliedScreen(t *testing.T) {
 	items, err := core.LoadYAMLFromString(loopYAML)
 	if err != nil {

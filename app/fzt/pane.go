@@ -118,8 +118,8 @@ func runInPane(args []string, lines []string) int {
 }
 
 // splitRequest is the split under pane that runs program in cwd.
-func splitRequest(pane uint32, height int, cwd string, program []string) *at.SplitWindow {
-	return &at.SplitWindow{
+func splitRequest(pane uint32, height int, cwd string, program []string) *at.PaneSplit {
+	return &at.PaneSplit{
 		Target:    at.PaneTarget(pane),
 		Direction: at.SplitDirection_SPLIT_BELOW,
 		Size:      &at.Size{Size: &at.Size_Cells{Cells: uint32(height)}},
@@ -141,15 +141,15 @@ func splitAndWait(w *at.World, pane uint32, height int, self []string, dir strin
 	program := append(append(append([]string{}, self...), args...), "--pane-io", dir)
 	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
 	defer cancel()
-	split, err := w.SplitWindow(ctx, splitRequest(pane, height, cwd, program))
+	split, err := w.PaneSplit(ctx, splitRequest(pane, height, cwd, program))
 	if err != nil {
 		return 0, "the world couldn't open the split: " + err.Error(), "--pane: the world couldn't open the split"
 	}
 	id := split.GetPane().GetId()
 	// A restore brings the split back as a shell, never as this checklist,
 	// whose folder will be gone.
-	mark := &at.SetOption{Scope: at.OptionScope_OPTION_SCOPE_PANE, Target: at.PaneTarget(id), Name: "@session-set-shell", Value: at.TextValue("1")}
-	_ = w.SetOption(ctx, mark)
+	mark := &at.OptionSet{Scope: at.OptionScope_OPTION_SCOPE_PANE, Target: at.PaneTarget(id), Name: "@session-set-shell", Value: at.TextValue("1")}
+	_ = w.OptionSet(ctx, mark)
 	r, err := w.Query(ctx, &at.Query{Target: at.PaneTarget(id), Fields: at.Fields(at.Field_FIELD_PANE_PID)})
 	if err != nil {
 		return 0, "the world didn't say which process the split runs: " + err.Error(), "--pane: no process for the split"

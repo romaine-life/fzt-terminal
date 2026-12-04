@@ -13,7 +13,7 @@ func TestSearchBarIconShowsTagMode(t *testing.T) {
 	items, err := core.LoadYAMLFromString(`
 - name: tmux
   children:
-    - name: new-session
+    - name: session new
       tags: [session, new]
 `)
 	if err != nil {
@@ -47,7 +47,7 @@ func TestSearchBarIconShowsTagDefaultFolder(t *testing.T) {
 	items, err := core.LoadYAMLFromString(`
 - name: tmux
   children:
-    - name: new-session
+    - name: session new
       tags: [session, new]
 - name: lights
 `)
