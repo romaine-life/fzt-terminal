@@ -637,6 +637,26 @@ func enterConfiguredFolder(s *core.State, cfg Config, searchCols []int) {
 	enterStartFolder(s, cfg, searchCols)
 }
 
+// afterFunc is time.AfterFunc; tests see what the menu arms.
+var afterFunc = time.AfterFunc
+
+// nextRedraw is the next moment the menu's look changes with no event: a
+// title pulse ending, or the sync countdown's next second. It is zero when
+// nothing on the menu moves with time.
+func nextRedraw(s *core.State, now time.Time) time.Time {
+	var next time.Time
+	if s.PulseUntil > now.UnixMilli() {
+		next = time.UnixMilli(s.PulseUntil)
+	}
+	if s.SyncTimerShown && s.SyncNextCheck > now.Unix() {
+		second := time.Unix(now.Unix()+1, 0)
+		if next.IsZero() || second.Before(next) {
+			next = second
+		}
+	}
+	return next
+}
+
 // sessionLoop draws the menu and handles input until onPick returns true.
 // live is nil for a one-shot Run.
 func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live, onPick func(Pick) bool) {
@@ -653,24 +673,25 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 		screen.PostEvent(tcell.NewEventInterrupt(nil))
 	})
 
-	// 200ms heartbeat — fast enough for title pulses to settle (~350ms pulse
-	// window) without visible lag; still cheap because the draw is diffed.
-	ticker := time.NewTicker(200 * time.Millisecond)
-	done := make(chan struct{})
+	// The menu redraws on its events only. What changes with time and no event
+	// (a title pulse ending, the sync countdown's next second) arms one timer for
+	// that moment, never a heartbeat: a served menu's every write is a frame the
+	// sessions role redraws (ATT-55, kb ordos-no-polling-between-our-pieces).
+	var redraw *time.Timer
 	defer func() {
-		ticker.Stop()
-		close(done)
-	}()
-	go func() {
-		for {
-			select {
-			case <-done:
-				return
-			case <-ticker.C:
-				screen.PostEvent(tcell.NewEventInterrupt(nil))
-			}
+		if redraw != nil {
+			redraw.Stop()
 		}
 	}()
+	armRedraw := func(at time.Time) {
+		if redraw != nil {
+			redraw.Stop()
+			redraw = nil
+		}
+		if !at.IsZero() {
+			redraw = afterFunc(time.Until(at), func() { screen.PostEvent(tcell.NewEventInterrupt(nil)) })
+		}
+	}
 
 	// end hands a pick to the frontend; true ends the loop. A loop frontend
 	// is handed the cancel too, with the search cleared, and ends the menu
@@ -688,8 +709,12 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 	for {
 		screen.Clear()
 		w, h := screen.Size()
+		canvas.begin(w, h)
 		drawUnified(canvas, s, cfg, w, 0, h)
-		screen.Show()
+		if canvas.changed() {
+			screen.Show()
+		}
+		armRedraw(nextRedraw(s, time.Now()))
 
 		ev := screen.PollEvent()
 		switch ev := ev.(type) {
@@ -757,7 +782,7 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 		case *tcell.EventResize:
 			screen.Sync()
 		case *tcell.EventInterrupt:
-			// A tick redraws countdowns; a Live call changes the menu first.
+			// A redraw timer redraws what changed with time; a Live call changes the menu first.
 			if e, ok := ev.Data().(liveEvent); ok {
 				switch {
 				case e.update != nil:
