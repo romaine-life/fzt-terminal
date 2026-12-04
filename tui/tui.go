@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -607,6 +608,43 @@ func (l *Live) OnAbort(f func()) { l.post(liveEvent{abort: &f}) }
 // is no longer what they are looking at.
 func (l *Live) OnInput(f func()) { l.post(liveEvent{input: &f}) }
 
+// searchedRows are a searched folder's rows, loaded in the background.
+type searchedRows struct {
+	path string
+	rows []core.Item
+}
+
+// searchedLoads loads a SearchedProvider's folders, each on its own goroutine
+// posting its rows back to the menu as searchedRows; a folder still loading
+// isn't asked again.
+type searchedLoads struct {
+	mu       sync.Mutex
+	inFlight map[string]bool
+}
+
+func (l *searchedLoads) start(p core.TreeProvider, screen tcell.Screen) {
+	sp, ok := p.(core.SearchedProvider)
+	if !ok {
+		return
+	}
+	for _, path := range sp.SearchedFolders() {
+		l.mu.Lock()
+		busy := l.inFlight[path]
+		l.inFlight[path] = true
+		l.mu.Unlock()
+		if busy {
+			continue
+		}
+		go func(path string) {
+			rows := sp.LoadChildren(path)
+			l.mu.Lock()
+			delete(l.inFlight, path)
+			l.mu.Unlock()
+			screen.PostEvent(tcell.NewEventInterrupt(searchedRows{path, rows}))
+		}(path)
+	}
+}
+
 // newLoopState builds the menu's state from items.
 func newLoopState(items []core.Item, cfg Config) (*core.State, []int) {
 	s, searchCols := core.NewState(items, cfg)
@@ -698,7 +736,17 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 		return onPick(p)
 	}
 
+	loading := &searchedLoads{inFlight: map[string]bool{}}
+	wasSearching := false
 	for {
+		// A search starting at the top loads the provider's searched folders,
+		// so what it finds there is never older than the search (FT-19).
+		searching := len(s.Contexts) == 1 && len(s.TopCtx().Query) > 0
+		if searching && !wasSearching {
+			loading.start(s.Provider, screen)
+		}
+		wasSearching = searching
+
 		screen.Clear()
 		w, h := screen.Size()
 		drawUnified(canvas, s, cfg, w, 0, h)
@@ -775,7 +823,11 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 		case *tcell.EventResize:
 			screen.Sync()
 		case *tcell.EventInterrupt:
-			// A tick redraws countdowns; a Live call changes the menu first.
+			// A tick redraws countdowns; a Live call or a searched folder's
+			// rows change the menu first.
+			if f, ok := ev.Data().(searchedRows); ok {
+				core.FillFolder(s, f.path, f.rows, cfg, searchCols)
+			}
 			if e, ok := ev.Data().(liveEvent); ok {
 				switch {
 				case e.update != nil:

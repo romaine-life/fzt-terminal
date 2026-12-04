@@ -129,6 +129,8 @@ The command tree may contain multiple items named "on" and "off" (e.g. under `wh
 
 `RunLoop(items, cfg, setup, onPick)` is `Run` for a frontend that stays open (fzt-automate `--popup`, SHELL-247). Every pick goes to `onPick` on the menu's goroutine with the menu still drawn, and the menu then returns to rest (search cleared); Escape at the top hands `onPick` a cancel instead of ending, and the frontend ends the menu with `Live.Close()`. Work that takes time runs on another goroutine and reaches the menu through `*Live`: `Update(func(*core.State))`, `Reload(items)`, `Close()` (a fresh state that keeps the panel and overrun marks) and `OnAbort(f)` (what Escape does while the state is `Frozen`). `Run` and `RunLoop` share `sessionLoop`. With `Config.ShowPanel`, `drawUnified` reserves `core.PanelRows` rows above the prompt bar for `State.Panel`: a box titled "command output" around its `core.PanelLines` lines (border and text colored by `Panel.Style`, an ellipsis when `Clipped`; dimmed "nothing run yet" while empty), and rows in `State.Overruns` carry a red `!`. An entry with `Item.Input` asks for its text in the prompt box before it is picked, as an input leaf does, and `:inspect` shows and edits `quick` and `input` on command entries.
 
+A search from the top also finds the folders a `core.SearchedProvider` names (fzt-automate's open windows) before anyone opens them: each time a search starts at the top (the query going from empty to typed, in the menu's own context), `sessionLoop` lists them on goroutines of their own (`searchedLoads`, one at a time per folder) and hands each folder's rows to `core.FillFolder` as they arrive, which re-runs the search on screen. So typing a program's name finds its open window, listed when that search began, and the window wins a tie with the program's entry lower in the menu (FT-19). `Run` does the same.
+
 ### Startup flow (WASM -- `cmd/wasm/main.go`)
 
 1. JS calls `fzt.loadYAML(yaml)` -> stores parsed items
@@ -298,6 +300,10 @@ Menu CRUD used to live in `packages/routes/` here (`@nelsong6/fzt-terminal-route
 - **Internalized shell commands**: load-*, unload, sync handled internally in HandleCommandAction -- no PowerShell function dependencies. load auto-syncs and exits; unload clears cache and exits.
 
 ## Change log
+
+### 2026-12-03
+
+- A search from the top finds the folders a `core.SearchedProvider` names, listed afresh as each search starts and filled in with the fzt engine's `core.FillFolder`: fzt-automate's open windows, so typing a program's name in the at menu switches to its window. OpenProject FT-19.
 
 ### 2026-11-20
 

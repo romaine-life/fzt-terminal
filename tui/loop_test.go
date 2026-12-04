@@ -35,6 +35,11 @@ func startLoop(t *testing.T, yaml string, cfg Config) *loopHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return startLoopItems(t, items, cfg)
+}
+
+func startLoopItems(t *testing.T, items []core.Item, cfg Config) *loopHarness {
+	t.Helper()
 	screen := tcell.NewSimulationScreen("")
 	if err := screen.Init(); err != nil {
 		t.Fatal(err)
