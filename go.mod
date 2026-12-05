@@ -5,7 +5,6 @@ go 1.26.1
 require (
 	forgejo.romaine.life/ordos/fzt v0.2.134
 	forgejo.romaine.life/ordos/fzt-frontend v0.1.117
-	forgejo.romaine.life/ordos/logline v0.1.9
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/rivo/uniseg v0.4.7
 	golang.org/x/term v0.47.0

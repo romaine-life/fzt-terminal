@@ -8,7 +8,7 @@ The other half of the old fzt-terminal — the browser renderer and the WASM bri
 
 The `fzt` command and `fztbench` are Rust: the crate `fzt-terminal` at the repo root (`src/`), on the Rust fzt (ordos/fzt `rust/`), whose loop holds the item editor, ANSI colours, the menu check and a served terminal. `fzt_terminal::run` is ordos's `fzt` role (`ordos.toml`); `src/main.rs` is fzt as its own program; `src/picker.rs` is the picker (its flags through goflag, the Go flag package's port, so usage and errors read as before), `--filter`, and the rows read from a pipe; `src/pane.rs` is `--pane` in the world's language (the at-language crate); `src/faillog.rs` the failure log (logline); `src/bin/fztbench.rs` the in-process timings. fzt-automate's resident runs `fzt_terminal::picker::main` on a served terminal.
 
-The Go `tui` and `host` packages stay: at-claude, guitar-tabs, gvoice-tui, ozzy-mari-extravaganza and recorder still draw their menus through `tui`, and `host/suite_test.go` records the Rust fzt's shared cases. `tui/loopcases_test.go` records the menu loop's cases into an fzt checkout (fzt's `testdata/loop`). The Go programs (`app/fzt`, `cmd/fzt`, `cmd/fztbench`) are gone; the sections below that name them describe the Rust files that replace them. The Go `picker` package and `internal/faillog` stay only while the Go fzt-automate imports them, and go with it (ATT-139).
+The Go `tui` and `host` packages stay: at-claude, guitar-tabs, gvoice-tui, ozzy-mari-extravaganza and recorder still draw their menus through `tui`, and `host/suite_test.go` records the Rust fzt's shared cases. `tui/loopcases_test.go` records the menu loop's cases into an fzt checkout (fzt's `testdata/loop`). The Go programs (`app/fzt`, `cmd/fzt`, `cmd/fztbench`) are gone; the sections below that name them describe the Rust files that replace them. The Go `picker` package and `internal/faillog` went once fzt-automate was Rust (ATT-139).
 
 The Rust picker is held to the Go one by `tests/data/picker.json`, recorded by `testdata/compare` (its own Go module on fzt-terminal v0.1.249, the last Go picker: `cd testdata/compare && go run . ../../tests/data/picker.json`): rows and flags in, stdout, stderr and the exit code out, keys pressed for interactive cases; `tests/picker.rs` replays it. Recorded on Windows (paths in the messages).
 
@@ -26,8 +26,8 @@ fzt-frontend (interaction layer)
   frontend.CheckMenuStale          consumed by tui/sync.go for the background check (failures shown, not swallowed)
 
 Consumers of this repo's tui package:
-  fzt            (cmd/fzt)    -> picker.Main in its terminal: the fzf-style picker CLI, plus --pane
-  picker         (picker/)    -> fzt's flags, rows and pick; fzt-automate --serve runs it on a screen the sessions role draws
+  fzt            (src/main.rs)   -> picker::main in its terminal: the fzf-style picker CLI, plus --pane
+  picker         (src/picker.rs) -> fzt's flags, rows and pick; fzt-automate's resident runs it on a screen the sessions role draws
   fzt-automate   (CLI)        -> tui.Run for the shell menu
   fzt-picker     (Windows)    -> tui.NewTreeSession headless, rendered via CGo/GDI
   fzt-browser    (WASM)       -> tui.NewTreeSession headless, rendered via ANSI in browser
@@ -72,11 +72,11 @@ cargo run -j 4 --release --bin fztbench -- --runs 20
 
 On nelsonpc, 2026-11-30, fzt v0.1.228, 300 entries: in process about 2 ms to open and 1 ms a key; in a new pane 20 to 75 ms to a running program and 30 to 175 ms (medians 60 to 75) to the menu in tmux.
 
-### `internal/faillog` -- the failure log
+### `src/faillog.rs` -- the failure log
 
 `fzt` writes failures, and nothing else, to `%LOCALAPPDATA%\fzt\fzt.log` (or the file `FZT_LOG` names, which tests use), which `appLogs` in the home profile's `machine/state.json` sends to the app log pile (OpenProject FT-1, log-ship's `docs/app-logs.md`). Every exit 2 writes a line: an unknown or bad flag, a `--yaml` that won't load, input that can't be read, a terminal that won't open, a result that can't be written. So does a panic on the main goroutine, which then carries on and dies as before; a fatal runtime error (a concurrent map write) or a panic on another goroutine reaches stderr only. A pick, a cancel, an empty list and `--filter` write nothing.
 
-The pile can be read by any everyday NAS sign-in, so a line never holds a query, a pick, an item, a path or a flag's value: stderr gets the full text, and the picker hands the log a reduced one (`fail`, `flagError`, `yamlCause` in `picker/`). The flags that were set are logged by name, since they say which tool called fzt. A panic is logged by its runtime error text, or only its type for any other value, plus function names and lines. Library callers of `tui` keep their own logs; nothing under `tui/` writes here. Lines are the estate's standard, written by `forgejo.romaine.life/ordos/logline` (OpenProject AHT-204): an `error` line whose message is fixed wording (`couldn't load --yaml`, `bad flag`, `crash`), then fields: `error` (the reduced cause, or a panic's text or type), `stack` for a crash, `flags`, `exe` and `version`, e.g. `2026-11-26T01:58:12.311-08:00 pid=54224 error couldn't read input error="no input: pipe a list in or pass --yaml" flags="" exe=fzt.exe version=v0.1.140`. A line is one write, so concurrent fzts keep it whole (`internal/faillog` tests this across processes), and the file rolls to `fzt.log.old` past 1 MiB.
+The pile can be read by any everyday NAS sign-in, so a line never holds a query, a pick, an item, a path or a flag's value: stderr gets the full text, and the picker hands the log a reduced one (`fail`, `flag_error` and the `--yaml` cause in `src/picker.rs`). The flags that were set are logged by name, since they say which tool called fzt. A panic is logged by its runtime error text, or only its type for any other value, plus function names and lines. Library callers of `tui` keep their own logs; nothing under `tui/` writes here. Lines are the estate's standard, written by `forgejo.romaine.life/ordos/logline` (OpenProject AHT-204): an `error` line whose message is fixed wording (`couldn't load --yaml`, `bad flag`, `crash`), then fields: `error` (the reduced cause, or a panic's text or type), `stack` for a crash, `flags`, `exe` and `version`, e.g. `2026-11-26T01:58:12.311-08:00 pid=54224 error couldn't read input error="no input: pipe a list in or pass --yaml" flags="" exe=fzt.exe version=v0.1.140`. A line is one write, so concurrent fzts keep it whole (the Go `internal/faillog` tested this across processes), and the file rolls to `fzt.log.old` past 1 MiB.
 
 ### `tui/` -- Terminal renderer
 
