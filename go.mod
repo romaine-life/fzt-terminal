@@ -3,15 +3,12 @@ module forgejo.romaine.life/ordos/fzt-terminal
 go 1.26.1
 
 require (
-	forgejo.romaine.life/ordos/buildinfo v0.1.7
 	forgejo.romaine.life/ordos/fzt v0.2.134
 	forgejo.romaine.life/ordos/fzt-frontend v0.1.117
-	forgejo.romaine.life/ordos/language v0.1.0
 	forgejo.romaine.life/ordos/logline v0.1.9
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/rivo/uniseg v0.4.7
 	golang.org/x/term v0.47.0
-	google.golang.org/protobuf v1.36.6
 	gopkg.in/yaml.v3 v3.0.1
 )
 

@@ -4,6 +4,14 @@ Terminal renderer for fzt. Provides the tcell-based full-screen TUI that's consu
 
 The other half of the old fzt-terminal — the browser renderer and the WASM bridge — now lives at `github.com/romaine-life/fzt-browser`. The shell-automation CLI lives at `forgejo.romaine.life/ordos/fzt-automate`. The command palette + credential + API sync live at `forgejo.romaine.life/ordos/fzt-frontend`. See the 2026-04-16 split history at the bottom.
 
+## Rust (ATT-139)
+
+The `fzt` command and `fztbench` are Rust: the crate `fzt-terminal` at the repo root (`src/`), on the Rust fzt (ordos/fzt `rust/`), whose loop holds the item editor, ANSI colours, the menu check and a served terminal. `fzt_terminal::run` is ordos's `fzt` role (`ordos.toml`); `src/main.rs` is fzt as its own program; `src/picker.rs` is the picker (its flags through goflag, the Go flag package's port, so usage and errors read as before), `--filter`, and the rows read from a pipe; `src/pane.rs` is `--pane` in the world's language (the at-language crate); `src/faillog.rs` the failure log (logline); `src/bin/fztbench.rs` the in-process timings. fzt-automate's resident runs `fzt_terminal::picker::main` on a served terminal.
+
+The Go `tui` and `host` packages stay: at-claude, guitar-tabs, gvoice-tui, ozzy-mari-extravaganza and recorder still draw their menus through `tui`, and `host/suite_test.go` records the Rust fzt's shared cases. `tui/loopcases_test.go` records the menu loop's cases into an fzt checkout (fzt's `testdata/loop`). The Go programs (`app/fzt`, `cmd/fzt`, `cmd/fztbench`) are gone; the sections below that name them describe the Rust files that replace them. The Go `picker` package and `internal/faillog` stay only while the Go fzt-automate imports them, and go with it (ATT-139).
+
+The Rust picker is held to the Go one by `tests/data/picker.json`, recorded by `testdata/compare` (its own Go module on fzt-terminal v0.1.249, the last Go picker: `cd testdata/compare && go run . ../../tests/data/picker.json`): rows and flags in, stdout, stderr and the exit code out, keys pressed for interactive cases; `tests/picker.rs` replays it. Recorded on Windows (paths in the messages).
+
 ## Architecture
 
 ```text
@@ -59,7 +67,7 @@ Each case also records the screen this session draws at every step (`screens`: i
 
 ```powershell
 & "C:\Program Files\at-home\fzt\current\fztbench.exe"   # in process only
-go run -p 4 ./cmd/fztbench --exe ./fzt.exe --runs 20
+cargo run -j 4 --release --bin fztbench -- --runs 20
 ```
 
 On nelsonpc, 2026-11-30, fzt v0.1.228, 300 entries: in process about 2 ms to open and 1 ms a key; in a new pane 20 to 75 ms to a running program and 30 to 175 ms (medians 60 to 75) to the menu in tmux.
@@ -262,7 +270,7 @@ The `tui` package is a library; consumers (`fzt-automate`, `fzt-picker`, `fzt-br
 
 Checklists (the engine's `Item.Checklist`): with `--tiered`, `--checklist-col N` makes a folder whose field N is set a folder of checkboxes, and `--ticked-col N` ticks a row whose field N is set as the menu opens (fields count after the depth column). Inside the folder Enter or a click ticks a row; picking any other row prints the pick, then each ticked row, a line each. The renderer draws a checkbox in place of a checklist row's icon (`TickedIcon`, `UntickedIcon`) and counts the ticked rows at the right of the search box (`drawTickCount`).
 
-`--pane` is for a caller with no terminal of its own, such as a Claude session's shell: fzt opens a split under the pane it runs in (the request's caller, which the world finds from fzt's process), runs itself there with the same flags plus `--pane-io <folder>`, waits for that process to end, then prints its answer and returns its exit code as if it had run in place (`cmd/fzt/pane.go`). The split reads its input from the folder and writes its answer, errors and exit code there. It closes itself, removing the folder, if the asking fzt ends first, since nobody could read an answer then, and it is marked `@session-set-shell` so a tmux restore never reruns it. The arguments are quoted for CreateProcess, as fzt-automate's `tmuxProgram` does, because the Windows tmux joins them into one command line. Windows only: it waits on the split's process handle, which only Windows allows for a process that isn't fzt's child, so the split's end is an event, not a poll.
+`--pane` is for a caller with no terminal of its own, such as a Claude session's shell: fzt opens a split under the pane it runs in (the request's caller, which the world finds from fzt's process), runs itself there with the same flags plus `--pane-io <folder>`, waits for that process to end, then prints its answer and returns its exit code as if it had run in place (`src/pane.rs`). The split reads its input from the folder and writes its answer, errors and exit code there. It closes itself, removing the folder, if the asking fzt ends first, since nobody could read an answer then, and it is marked `@session-set-shell` so a tmux restore never reruns it. The arguments are quoted for CreateProcess, as fzt-automate's `tmuxProgram` does, because the Windows tmux joins them into one command line. Windows only: it waits on the split's process handle, which only Windows allows for a process that isn't fzt's child, so the split's end is an event, not a poll.
 
 Home PCs no longer install `fzt.exe` (Nelson, 2026-12-01, FT-17): every Windows caller opens the same picker (the `picker` package, these flags) through tmux, drawn by the fzt-automate tmux keeps running, so `--pane` has no home caller. A session hands Nelson a checklist that way:
 
@@ -273,8 +281,8 @@ $rows | picker open -t $env:ORDOS_PANE -b none '#{@fzt-automate}' pick --tiered 
 where `$rows` is tab-separated `depth name description checklist ticked`: a depth-0 folder with `x` in its checklist field, its depth-1 rows (an `x` in ticked suggests a tick), and depth-0 answer rows beside it ("unsubscribe", "not now"). Exit 130 is Esc or Ctrl+C; 2 is a failure, its message on stderr.
 
 ```sh
-go build -o fzt.exe ./cmd/fzt
-go test ./cmd/fzt
+cargo build -j 4 --release --bin fzt
+cargo test -j 4
 ```
 
 ## CI

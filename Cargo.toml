@@ -1,0 +1,42 @@
+[package]
+name = "fzt-terminal"
+version = "0.1.0"
+edition = "2024"
+description = "fzt's command line in Rust: the fzt role (the picker, --filter and --pane) and fztbench, on the Rust fzt"
+license = "MIT"
+repository = "https://forgejo.romaine.life/ordos/fzt-terminal"
+publish = false
+
+[lib]
+name = "fzt_terminal"
+
+[[bin]]
+name = "fzt"
+path = "src/main.rs"
+
+[[bin]]
+name = "fztbench"
+path = "src/bin/fztbench.rs"
+
+[dependencies]
+# The engine, its loop and its renderer.
+fzt = { git = "https://forgejo.romaine.life/ordos/fzt", tag = "v0.2.136" }
+# --pane asks the world for its split in the world's own language.
+at-language = { git = "https://forgejo.romaine.life/ordos/language", tag = "v0.1.0" }
+# Go's flag package: fzt's flags parsed, and their errors and usage worded, as the Go fzt's.
+goflag = { git = "https://forgejo.romaine.life/ordos/goflag", tag = "v0.1.5" }
+# The failure log's lines, the estate's standard.
+logline = { git = "https://forgejo.romaine.life/ordos/logline", tag = "v0.1.10" }
+# fzt --version names the release, as the Go fzt's buildinfo.Version().
+buildinfo = { git = "https://forgejo.romaine.life/ordos/buildinfo", tag = "v0.1.12" }
+
+# --pane waits on the split's process by its handle.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Threading"] }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# A worktree sits inside the main checkout: this keeps cargo from looking up into it.
+[workspace]
