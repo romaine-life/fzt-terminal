@@ -12,8 +12,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/romaine-life/fzt/render"
-	"github.com/romaine-life/logline"
+	"forgejo.romaine.life/ordos/fzt/render"
+	"forgejo.romaine.life/ordos/logline"
 )
 
 // Env names a file to log to instead of %LOCALAPPDATA%\fzt\fzt.log: tests and

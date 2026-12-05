@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/romaine-life/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 // listRows returns a frame's tree rows: the lines between the search box and

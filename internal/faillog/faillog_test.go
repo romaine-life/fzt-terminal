@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/romaine-life/fzt/render"
-	"github.com/romaine-life/logline"
+	"forgejo.romaine.life/ordos/fzt/render"
+	"forgejo.romaine.life/ordos/logline"
 )
 
 const (

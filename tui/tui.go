@@ -5,19 +5,16 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	frontend "forgejo.romaine.life/ordos/fzt-frontend"
+	"forgejo.romaine.life/ordos/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/render"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
-	frontend "github.com/romaine-life/fzt-frontend"
-	"github.com/romaine-life/fzt/core"
-	"github.com/romaine-life/fzt/render"
 	"golang.org/x/term"
 )
 
@@ -268,7 +265,7 @@ func processAction(s *core.State, action string) string {
 		// root lands here too — otherwise the raw "select:<name>" leaks
 		// to the shell and trips things like PowerShell's `?` alias for
 		// Where-Object. Every palette item carries Palette=true; a host's
-		// own injected rows (fzt-automate's tmux folder) don't, and are
+		// own injected rows (fzt-automate's palette folder) don't, and are
 		// picked like any other row.
 		if item.Palette {
 			cmdAction := frontend.HandleCommandAction(s, item)
@@ -283,7 +280,7 @@ func processAction(s *core.State, action string) string {
 				ctx.QueryExpanded = make(map[int]bool)
 				return ""
 			}
-			return cmdAction // "update", frontend action, etc.
+			return cmdAction // a frontend action
 		}
 		// States inspector: outside the : palette, an action-carrying leaf
 		// would normally exit the picker. When the banner is on we suppress
@@ -436,7 +433,7 @@ func Run(items []core.Item, cfg Config) (Pick, error) {
 
 // RunOn is Run on a screen the caller made and has not started, such as one
 // over a terminal that isn't this process's own: a program that stays running
-// and draws menus for tmux makes one for each menu it is asked for. RunOn
+// and draws menus for the sessions role makes one for each menu it is asked for. RunOn
 // starts the screen and ends it before returning.
 func RunOn(screen tcell.Screen, items []core.Item, cfg Config) (Pick, error) {
 	stop, err := startScreen(screen)
@@ -485,15 +482,6 @@ func applyFrontendConfig(s *core.State, cfg Config) {
 	if len(cfg.EnvTags) > 0 {
 		s.EnvTags = cfg.EnvTags
 	}
-	if cfg.UpdateRepo != "" {
-		s.UpdateRepo = cfg.UpdateRepo
-	}
-	if cfg.UpdateAssetPrefix != "" {
-		s.UpdateAssetPrefix = cfg.UpdateAssetPrefix
-	}
-	if cfg.UpdateBinaryName != "" {
-		s.UpdateBinaryName = cfg.UpdateBinaryName
-	}
 }
 
 // runWithSession renders directly to a tcell screen, supporting tree mode + search switching.
@@ -512,8 +500,7 @@ func runWithSession(screen tcell.Screen, items []core.Item, cfg Config) (Pick, e
 // elsewhere and reaches the menu through live. setup, if set, runs once
 // before the first frame, for state the frontend restores. Escape at the top
 // clears the search, and the cancel then goes to onPick; the frontend ends the
-// menu with live.Close. RunLoop returns after Close, or never on a
-// self-update, which exits the process.
+// menu with live.Close. RunLoop returns after Close.
 func RunLoop(items []core.Item, cfg Config, setup func(*Live), onPick func(Pick, *Live)) error {
 	screen, err := tcell.NewScreen()
 	if err != nil {
@@ -688,6 +675,26 @@ func enterConfiguredFolder(s *core.State, cfg Config, searchCols []int) {
 	enterStartFolder(s, cfg, searchCols)
 }
 
+// afterFunc is time.AfterFunc; tests see what the menu arms.
+var afterFunc = time.AfterFunc
+
+// nextRedraw is the next moment the menu's look changes with no event: a
+// title pulse ending, or the sync countdown's next second. It is zero when
+// nothing on the menu moves with time.
+func nextRedraw(s *core.State, now time.Time) time.Time {
+	var next time.Time
+	if s.PulseUntil > now.UnixMilli() {
+		next = time.UnixMilli(s.PulseUntil)
+	}
+	if s.SyncTimerShown && s.SyncNextCheck > now.Unix() {
+		second := time.Unix(now.Unix()+1, 0)
+		if next.IsZero() || second.Before(next) {
+			next = second
+		}
+	}
+	return next
+}
+
 // sessionLoop draws the menu and handles input until onPick returns true.
 // live is nil for a one-shot Run.
 func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live, onPick func(Pick) bool) {
@@ -704,24 +711,25 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 		screen.PostEvent(tcell.NewEventInterrupt(nil))
 	})
 
-	// 200ms heartbeat — fast enough for title pulses to settle (~350ms pulse
-	// window) without visible lag; still cheap because the draw is diffed.
-	ticker := time.NewTicker(200 * time.Millisecond)
-	done := make(chan struct{})
+	// The menu redraws on its events only. What changes with time and no event
+	// (a title pulse ending, the sync countdown's next second) arms one timer for
+	// that moment, never a heartbeat: a served menu's every write is a frame the
+	// sessions role redraws (ATT-55, kb ordos-no-polling-between-our-pieces).
+	var redraw *time.Timer
 	defer func() {
-		ticker.Stop()
-		close(done)
-	}()
-	go func() {
-		for {
-			select {
-			case <-done:
-				return
-			case <-ticker.C:
-				screen.PostEvent(tcell.NewEventInterrupt(nil))
-			}
+		if redraw != nil {
+			redraw.Stop()
 		}
 	}()
+	armRedraw := func(at time.Time) {
+		if redraw != nil {
+			redraw.Stop()
+			redraw = nil
+		}
+		if !at.IsZero() {
+			redraw = afterFunc(time.Until(at), func() { screen.PostEvent(tcell.NewEventInterrupt(nil)) })
+		}
+	}
 
 	// end hands a pick to the frontend; true ends the loop. A loop frontend
 	// is handed the cancel too, with the search cleared, and ends the menu
@@ -749,8 +757,12 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 
 		screen.Clear()
 		w, h := screen.Size()
+		canvas.begin(w, h)
 		drawUnified(canvas, s, cfg, w, 0, h)
-		screen.Show()
+		if canvas.changed() {
+			screen.Show()
+		}
+		armRedraw(nextRedraw(s, time.Now()))
 
 		ev := screen.PollEvent()
 		switch ev := ev.(type) {
@@ -812,19 +824,14 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 			if pending == "" && pendingInput(s) != "" {
 				inputItem = r.Item
 			}
-			if action == "update" {
-				screen.Fini()
-				RunUpdate(s)
-				os.Exit(0)
-			}
 			if pick, ok := endingPick(action, r); ok && end(pick) {
 				return
 			}
 		case *tcell.EventResize:
 			screen.Sync()
 		case *tcell.EventInterrupt:
-			// A tick redraws countdowns; a Live call or a searched folder's
-			// rows change the menu first.
+			// A redraw timer redraws what changed with time; a Live call or a searched
+			// folder's rows change the menu first.
 			if f, ok := ev.Data().(searchedRows); ok {
 				core.FillFolder(s, f.path, f.rows, cfg, searchCols)
 			}
@@ -879,11 +886,6 @@ func sessionLoop(screen tcell.Screen, items []core.Item, cfg Config, live *Live,
 			action := processAction(s, r.Action)
 			if pending == "" && pendingInput(s) != "" {
 				inputItem = r.Item
-			}
-			if action == "update" {
-				screen.Fini()
-				RunUpdate(s)
-				os.Exit(0)
 			}
 			if pick, ok := endingPick(action, r); ok && end(pick) {
 				return
@@ -1162,97 +1164,6 @@ func drawBorderSides(c render.Canvas, w, topY, bottomY int) {
 		c.SetContent(0, y, '\u2502', nil, style)
 		c.SetContent(w-1, y, '\u2502', nil, style)
 	}
-}
-
-// RunUpdate downloads the latest release of the consumer binary from GitHub
-// if a newer version exists. Reads State.UpdateRepo / UpdateAssetPrefix /
-// UpdateBinaryName to know which repo + asset to pull; falls back to fzt
-// defaults when unset.
-//
-// The caller (tui.Run) typically os.Exit()s right after — which closes the
-// terminal window if fzt-automate was launched as a one-shot. defer a
-// "Press Enter to continue" when stderr is attached to a TTY so the status
-// output stays readable; scripted invocations (stderr redirected) skip the
-// pause and exit immediately.
-func RunUpdate(s *core.State) {
-	defer PauseIfInteractive()
-
-	repo := "romaine-life/fzt"
-	assetPrefix := "fzt"
-	binaryName := "fzt"
-	if s != nil {
-		if s.UpdateRepo != "" {
-			repo = s.UpdateRepo
-		}
-		if s.UpdateAssetPrefix != "" {
-			assetPrefix = s.UpdateAssetPrefix
-		}
-		if s.UpdateBinaryName != "" {
-			binaryName = s.UpdateBinaryName
-		}
-	}
-
-	current := render.Version
-	fmt.Fprintf(os.Stderr, "Current: %s\n", current)
-
-	// Get latest release tag
-	cmd := exec.Command("gh", "release", "view", "--repo", repo, "--json", "tagName", "--jq", ".tagName")
-	out, err := cmd.Output()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to check latest release: %v\n", err)
-		return
-	}
-	latest := strings.TrimSpace(string(out))
-	fmt.Fprintf(os.Stderr, "Latest:  %s\n", latest)
-
-	if current == latest {
-		fmt.Fprintf(os.Stderr, "Already up to date.\n")
-		return
-	}
-
-	goos := runtime.GOOS
-	goarch := runtime.GOARCH
-	asset := fmt.Sprintf("%s-%s-%s", assetPrefix, goos, goarch)
-	if goos == "windows" {
-		asset += ".exe"
-	}
-
-	self, err := os.Executable()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Cannot determine executable path: %v\n", err)
-		return
-	}
-	dest := filepath.Dir(self)
-
-	fmt.Fprintf(os.Stderr, "Downloading %s...\n", asset)
-	dl := exec.Command("gh", "release", "download", "--repo", repo, "--pattern", asset, "--dir", dest, "--clobber")
-	dl.Stdout = os.Stderr
-	dl.Stderr = os.Stderr
-	if err := dl.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Update failed: %v\n", err)
-		return
-	}
-
-	final := filepath.Join(dest, binaryName)
-	if goos == "windows" {
-		final += ".exe"
-	}
-	downloaded := filepath.Join(dest, asset)
-	if downloaded != final {
-		// On Windows the running exe is locked, but renaming it is allowed.
-		// Move the old binary out of the way first, then rename the new one in.
-		old := final + ".old"
-		os.Remove(old)
-		os.Rename(final, old)
-		if err := os.Rename(downloaded, final); err != nil {
-			fmt.Fprintf(os.Stderr, "Rename failed: %v\n", err)
-			os.Rename(old, final) // restore
-			return
-		}
-		os.Remove(old)
-	}
-
-	fmt.Fprintf(os.Stderr, "Updated: %s -> %s\n", current, latest)
 }
 
 // PauseIfInteractive blocks on Enter if stderr is attached to a TTY.

@@ -3,8 +3,8 @@ package tui
 import (
 	"testing"
 
+	"forgejo.romaine.life/ordos/fzt/core"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt/core"
 )
 
 // pressKeys runs keys through the same steps as runWithSession and returns
@@ -38,7 +38,7 @@ func pressKeys(t *testing.T, s *core.State, cfg Config, searchCols []int, keys .
 
 func newInputState(t *testing.T) (*core.State, Config, []int) {
 	t.Helper()
-	items := core.ParseLines([]string{"rename-window\tRename a window.\tnew-name", "kill-pane\tDestroy the given pane."}, "\t", false, false)
+	items := core.ParseLines([]string{"tab rename\tRename a tab.\tnew-name", "pane kill\tDestroy the given pane."}, "\t", false, false)
 	for i := range items {
 		if len(items[i].Fields) > 2 {
 			items[i].Action = &core.ItemAction{Type: "input", Target: items[i].Fields[2]}
@@ -63,8 +63,8 @@ func TestInputLeafAsksForTextAndPrintsIt(t *testing.T) {
 	}
 	s, cfg, searchCols = newInputState(t)
 	pick := pressKeys(t, s, cfg, searchCols, 'r', 'e', 'n', tcell.KeyEnter, 'w', ':', 'x', tcell.KeyEnter)
-	if pick.Kind != "input" || pick.Output != "rename-window\tw:x" || pick.Text != "w:x" || len(pick.Item.Fields) == 0 || pick.Item.Fields[0] != "rename-window" {
-		t.Fatalf("pick = %+v, want the rename-window input leaf with text w:x", pick)
+	if pick.Kind != "input" || pick.Output != "tab rename\tw:x" || pick.Text != "w:x" || len(pick.Item.Fields) == 0 || pick.Item.Fields[0] != "tab rename" {
+		t.Fatalf("pick = %+v, want the tab rename input leaf with text w:x", pick)
 	}
 }
 
@@ -81,8 +81,8 @@ func TestEscFromInputGoesBackToTheList(t *testing.T) {
 
 func TestPlainLeafStillPicksOnEnter(t *testing.T) {
 	s, cfg, searchCols := newInputState(t)
-	if pick := pressKeys(t, s, cfg, searchCols, 'k', 'i', 'l', 'l', tcell.KeyEnter); pick.Kind != "select" || pick.Output != "kill-pane" {
-		t.Fatalf("pick = %+v, want kill-pane", pick)
+	if pick := pressKeys(t, s, cfg, searchCols, 'k', 'i', 'l', 'l', tcell.KeyEnter); pick.Kind != "select" || pick.Output != "pane kill" {
+		t.Fatalf("pick = %+v, want pane kill", pick)
 	}
 }
 
@@ -103,14 +103,14 @@ func TestPickIsTheItemNotItsName(t *testing.T) {
 	}
 }
 
-// A host's own injected rows (fzt-automate's tmux folder: never saved, not the
+// A host's own injected rows (fzt-automate's palette folder: never saved, not the
 // `:` palette's) are picked like any menu row: Enter on one that declares an
 // input asks for its text, and Enter on one that doesn't selects it.
 func TestInjectedHostRowsArePicked(t *testing.T) {
 	newState := func() (*core.State, Config, []int) {
 		items := []core.Item{
-			{Fields: []string{"rename-window", "Rename the window."}, ParentIdx: -1, PropertyOf: -1, Input: "new-name", Action: &core.ItemAction{Type: "tmux", Target: "7"}, Injected: true},
-			{Fields: []string{"new-window", "Create a new window."}, ParentIdx: -1, PropertyOf: -1, Action: &core.ItemAction{Type: "tmux", Target: "8"}, Injected: true},
+			{Fields: []string{"tab rename", "Rename the tab."}, ParentIdx: -1, PropertyOf: -1, Input: "new-name", Action: &core.ItemAction{Type: "palette", Target: "7"}, Injected: true},
+			{Fields: []string{"tab new", "Create a new tab."}, ParentIdx: -1, PropertyOf: -1, Action: &core.ItemAction{Type: "palette", Target: "8"}, Injected: true},
 		}
 		cfg := Config{Layout: "reverse", HidePalette: true, TreeMode: true, Tiered: true, DepthPenalty: 5, AcceptNth: []int{1}}
 		s, searchCols := core.NewState(items, cfg)
@@ -124,12 +124,12 @@ func TestInjectedHostRowsArePicked(t *testing.T) {
 	s, cfg, searchCols := newState()
 	pick := pressKeys(t, s, cfg, searchCols, 'r', 'e', 'n', tcell.KeyEnter, 'm', 'a', 'i', 'l', tcell.KeyEnter)
 	if pick.Kind != "input" || pick.Text != "mail" || pick.Item.Action == nil || pick.Item.Action.Target != "7" {
-		t.Fatalf("pick = %+v, want rename-window's row with text mail", pick)
+		t.Fatalf("pick = %+v, want tab rename's row with text mail", pick)
 	}
 
 	s, cfg, searchCols = newState()
 	pick = pressKeys(t, s, cfg, searchCols, 'n', 'e', 'w', tcell.KeyEnter)
 	if pick.Kind != "select" || pick.Item.Action == nil || pick.Item.Action.Target != "8" {
-		t.Fatalf("pick = %+v, want new-window's row selected", pick)
+		t.Fatalf("pick = %+v, want tab new's row selected", pick)
 	}
 }

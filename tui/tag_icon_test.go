@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/romaine-life/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 // Tag search shows as the search bar's icon: a tag in place of the magnifying
@@ -13,7 +13,7 @@ func TestSearchBarIconShowsTagMode(t *testing.T) {
 	items, err := core.LoadYAMLFromString(`
 - name: tmux
   children:
-    - name: new-session
+    - name: session new
       tags: [session, new]
 `)
 	if err != nil {
@@ -47,7 +47,7 @@ func TestSearchBarIconShowsTagDefaultFolder(t *testing.T) {
 	items, err := core.LoadYAMLFromString(`
 - name: tmux
   children:
-    - name: new-session
+    - name: session new
       tags: [session, new]
 - name: lights
 `)

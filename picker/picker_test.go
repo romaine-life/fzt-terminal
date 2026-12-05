@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"forgejo.romaine.life/ordos/fzt-terminal/tui"
+	"forgejo.romaine.life/ordos/fzt/core"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt-terminal/tui"
-	"github.com/romaine-life/fzt/core"
 )
 
 func TestPickerRendersStdinListInTreeStyle(t *testing.T) {
@@ -41,8 +41,8 @@ func TestDirectoryLinesGetFolderIcon(t *testing.T) {
 }
 
 func TestTieredRowsOpenAsSubMenus(t *testing.T) {
-	// The tmux palette's shape: a header, then a folder whose first child follows it.
-	lines := []string{"0\tmove-tab\tMove the tab", "1\twork\tsession\tid-work", "1\tplay\tsession\tid-play", "0\tkill-pane\tDestroy the pane\tid-kill"}
+	// The palette's shape: a header, then a folder whose first child follows it.
+	lines := []string{"0\ttab move\tMove the tab", "1\twork\tsession\tid-work", "1\tplay\tsession\tid-play", "0\tpane kill\tDestroy the pane\tid-kill"}
 	cfg := tui.Config{Layout: "reverse", HidePalette: true, Tiered: true, DepthPenalty: 5, Delimiter: "\t", AcceptNth: []int{3}}
 	items := stdinItems(lines, &cfg, "name\tdescription", columns{}, "")
 	data := items[cfg.HeaderLines:]
@@ -95,25 +95,26 @@ func TestTieredRowsOpenAsSubMenus(t *testing.T) {
 }
 
 func TestTagSearchShowsTagsInDescriptionColumn(t *testing.T) {
-	// tmux palette rows: depth, name, description, hint, id, tags.
+	// Palette rows: depth, name, description, hint, id, tags. Each row's tags are in
+	// another order than its name's words, so a name found in the frame is the name's.
 	lines := []string{
-		"0\tmove-window\tMove a window\t\tid-1\tmove window",
-		"0\tswitch-client\tSwitch the session\t\tid-2\tsession,client,switch",
-		"0\tkill-session\tDestroy a session\t\tid-3\tsession kill",
+		"0\ttab move\tMove a tab\t\tid-1\tmove tab",
+		"0\tclient switch\tSwitch the session\t\tid-2\tsession,switch,client",
+		"0\tsession kill\tDestroy a session\t\tid-3\tkill session",
 	}
 	cfg := tui.Config{Layout: "reverse", HidePalette: true, Tiered: true, DepthPenalty: 5, Delimiter: "\t", TagMode: true}
 	items := stdinItems(lines, &cfg, "name\tdescription", columns{tags: 5}, "")
-	if got := items[cfg.HeaderLines+1].Tags; strings.Join(got, "|") != "session|client|switch" {
+	if got := items[cfg.HeaderLines+1].Tags; strings.Join(got, "|") != "session|switch|client" {
 		t.Fatalf("tags = %q", got)
 	}
 	frames := tui.Simulate(items, cfg, "sess", 100, 10, false)
 	last := frames[len(frames)-1].Content
-	for _, want := range []string{"switch-client", "kill-session", "session client switch", "ion", "tags"} {
+	for _, want := range []string{"client switch", "session kill", "session switch client", "ion", "tags"} {
 		if !strings.Contains(last, want) {
 			t.Fatalf("frame lacks %q:\n%s", want, last)
 		}
 	}
-	if strings.Contains(last, "move-window") || strings.Contains(last, "Switch the session") {
+	if strings.Contains(last, "tab move") || strings.Contains(last, "Switch the session") {
 		t.Fatalf("frame shows a non-match or a description:\n%s", last)
 	}
 	frames = tui.Simulate(items, cfg, "sess zzz", 100, 10, false)

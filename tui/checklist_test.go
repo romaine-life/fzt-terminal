@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/romaine-life/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 // A checklist folder's rows draw a box in place of their icon, ticked or

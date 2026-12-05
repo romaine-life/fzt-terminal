@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"forgejo.romaine.life/ordos/fzt/core"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt/core"
 )
 
 func emojiItems() []core.Item {

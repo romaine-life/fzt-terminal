@@ -1,4 +1,4 @@
-package main
+package fzt
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/romaine-life/logline"
+	"forgejo.romaine.life/ordos/logline"
 )
 
 const runMainEnv = "FZT_TEST_RUN_MAIN"
@@ -17,8 +17,7 @@ const runMainEnv = "FZT_TEST_RUN_MAIN"
 // child never runs the tests.
 func TestMain(m *testing.M) {
 	if os.Getenv(runMainEnv) != "" {
-		main()
-		os.Exit(0)
+		os.Exit(Main(os.Args))
 	}
 	os.Exit(m.Run())
 }

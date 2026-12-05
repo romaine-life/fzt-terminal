@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
+	"forgejo.romaine.life/ordos/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/render"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
-	"github.com/romaine-life/fzt/core"
-	"github.com/romaine-life/fzt/render"
 )
 
 // -- Unified renderer --
@@ -564,7 +564,7 @@ func drawKeycaps(c render.Canvas, keys []string, right, y int) int {
 
 // drawHighlightedText draws text with certain character indices highlighted in green.
 // drawRowText draws a row's field: in the field's own colours where its input
-// gave some (styled, from ANSI codes, such as a tmux window's Claude state),
+// gave some (styled, from ANSI codes, such as a tab's Claude state),
 // over the row's style and keeping its background, with the characters a
 // search matched highlighted over everything.
 func drawRowText(c render.Canvas, x, y int, text string, styled []core.StyledRune, baseStyle tcell.Style, maxW int, matchIndices []int, hasBg bool) {

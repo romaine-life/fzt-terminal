@@ -10,7 +10,7 @@ package host
 //
 //	FZT_SUITE_RECORD=<fzt checkout> go test ./host -run TestSharedCases
 //
-// with go.mod replacing github.com/romaine-life/fzt by that checkout, then make the Rust
+// with go.mod replacing forgejo.romaine.life/ordos/fzt by that checkout, then make the Rust
 // fzt answer the same. To look for differences beyond the recorded cases, write
 // FZT_SUITE_FUZZ fresh random cases to FZT_SUITE_OUT and replay that file in the Rust
 // fzt (FZT_SUITE_FILE=<file> cargo test --test host_cases). FZT_SUITE_DUMP=<case name>
@@ -35,8 +35,8 @@ import (
 	"strings"
 	"testing"
 
-	frontend "github.com/romaine-life/fzt-frontend"
-	"github.com/romaine-life/fzt/core"
+	frontend "forgejo.romaine.life/ordos/fzt-frontend"
+	"forgejo.romaine.life/ordos/fzt/core"
 	"gopkg.in/yaml.v3"
 )
 
@@ -173,7 +173,7 @@ func writeSuite(t *testing.T, path string, f suiteFile) {
 // fztDir is the fzt module this package is built against.
 func fztDir(t *testing.T) string {
 	t.Helper()
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/romaine-life/fzt").Output()
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "forgejo.romaine.life/ordos/fzt").Output()
 	if err != nil {
 		t.Fatalf("finding the fzt module: %v", err)
 	}
@@ -446,11 +446,11 @@ const mailMenu = `
 `
 
 const taggedMenu = `
-- {name: "switch-client", tags: [session, client], action: "switch-client"}
-- {name: "new-session", tags: [session, new], action: "new-session"}
-- {name: "kill-session", tags: [session, kill], action: "kill-session"}
-- {name: "split-window", tags: [window, pane, split], action: "split-window"}
-- {name: "Rename window", tags: [window, rename], action: "rename-window"}
+- {name: "client switch", tags: [session, client], action: "client switch"}
+- {name: "session new", tags: [session, new], action: "session new"}
+- {name: "session kill", tags: [session, kill], action: "session kill"}
+- {name: "pane split", tags: [tab, pane, split], action: "pane split"}
+- {name: "Rename tab", tags: [tab, rename], action: "tab rename"}
 - name: "repos"
   tags: [repo]
   children:
@@ -554,7 +554,7 @@ func writtenCases() []suiteCase {
 		{Name: "palette folders", Menu: mailMenu, Options: mail(), Steps: steps(keys(":"), k("enter", "down", "down", "down", "enter", "down", "enter", "esc", "esc", "esc"))},
 		{Name: "palette version row", Menu: mailMenu, Options: mail(), Steps: steps(keys("version"), k("down", "down", "down", "down", "enter"))},
 		{Name: "tag mode from the palette", Menu: taggedMenu, Options: mail(), Steps: steps(keys(":tags"), k("enter"), keys("ses"), k("tab"), keys("n"), k("tab", "enter"))},
-		{Name: "tag search narrows and resolves", Menu: taggedMenu, Options: mail(), Steps: steps(keys(":tags"), k("enter"), keys("win re"), k("backspace", "backspace", "backspace"), keys("zz"), k("esc", "esc"), keys("repo rust"), k("enter"))},
+		{Name: "tag search narrows and resolves", Menu: taggedMenu, Options: mail(), Steps: steps(keys(":tags"), k("enter"), keys("tab re"), k("backspace", "backspace", "backspace"), keys("zz"), k("esc", "esc"), keys("repo rust"), k("enter"))},
 		{Name: "tag mode off again", Menu: taggedMenu, Options: mail(), Steps: steps(keys(":tags"), k("enter"), keys(":tags"), k("enter"), keys("ses"))},
 		{Name: "checklist ticks and picks", Menu: checklistMenu, Options: plain(12), Steps: steps(k("enter", "enter", "enter", "enter"), keys("unsub"), k("enter"))},
 		{Name: "checklist while searching", Menu: checklistMenu, Options: plain(12), Steps: steps(keys("example"), k("enter", "enter", "enter", "esc", "esc"), keys("not now"), k("enter"))},
@@ -617,11 +617,11 @@ var names = []string{
 	"reply", "Reply all", "forward", "string lab", "string-lab", "radio", "ambient electronic",
 	"search", "git", "prune", "git prune", "on", "off", "whoami", "version", "Ünïcode", "ſtar",
 	"KELVIN", "tags", "tmux", "session", "a", "ab", "abc", ":", "x-y z", "logs", "dark mode",
-	"İstanbul", "Straße", "new-session", "kill-session", "split window", "repo", "rel", "br",
+	"İstanbul", "Straße", "session new", "session kill", "pane split", "repo", "rel", "br",
 	"branch", "<tag> & co",
 }
 
-var words = []string{"mail", "music", "repo", "rel", "br", "branch", "session", "s", "window", "pane", "go", "rust"}
+var words = []string{"mail", "music", "repo", "rel", "br", "branch", "session", "s", "tab", "pane", "go", "rust"}
 
 type genEntry struct {
 	Name        string      `yaml:"name"`

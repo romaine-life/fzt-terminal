@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/romaine-life/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 // A list given without TreeMode draws as the menu does: the boxed search bar,

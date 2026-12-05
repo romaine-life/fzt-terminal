@@ -3,8 +3,8 @@ package tui
 import (
 	"testing"
 
+	"forgejo.romaine.life/ordos/fzt/core"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt/core"
 )
 
 type cellCanvas struct{ cells map[int]tcell.Style }

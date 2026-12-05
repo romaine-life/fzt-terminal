@@ -8,6 +8,6 @@ import (
 )
 
 func main() {
-	fmt.Fprintln(os.Stderr, "fztbench: at-tmux is Windows only")
+	fmt.Fprintln(os.Stderr, "fztbench: Windows only")
 	os.Exit(2)
 }

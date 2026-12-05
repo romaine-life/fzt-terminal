@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/romaine-life/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 func runSyncCheck(t *testing.T, stale bool, err error) (*core.State, string) {

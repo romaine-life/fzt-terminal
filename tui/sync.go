@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	frontend "github.com/romaine-life/fzt-frontend"
-	"github.com/romaine-life/fzt/core"
+	frontend "forgejo.romaine.life/ordos/fzt-frontend"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 const syncInterval = 20 * 60 // 20 minutes in seconds

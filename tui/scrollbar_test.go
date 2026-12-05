@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/romaine-life/fzt/core"
-	"github.com/romaine-life/fzt/render"
+	"forgejo.romaine.life/ordos/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/render"
 )
 
 const barW, barH = 40, 20

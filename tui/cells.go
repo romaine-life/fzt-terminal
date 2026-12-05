@@ -1,10 +1,10 @@
 package tui
 
 import (
+	"forgejo.romaine.life/ordos/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/render"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
-	"github.com/romaine-life/fzt/core"
-	"github.com/romaine-life/fzt/render"
 )
 
 // drawClusters draws text from column x one grapheme cluster per cell, each

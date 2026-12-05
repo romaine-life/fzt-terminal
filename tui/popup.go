@@ -1,9 +1,9 @@
 package tui
 
 import (
+	"forgejo.romaine.life/ordos/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/render"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt/core"
-	"github.com/romaine-life/fzt/render"
 )
 
 // drawKeyPopup draws the `/` pop-up (core.OpenKeyPopup): the fzt underneath,

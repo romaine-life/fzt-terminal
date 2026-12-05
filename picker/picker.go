@@ -8,7 +8,7 @@
 //	$rows | fzt --input-col 3          # rows with a 3rd field ask for text
 //
 // fzt.exe runs it in the terminal it was started in. fzt-automate --serve runs it
-// on a screen tmux draws, so a script's picker opens in a program already
+// on a screen the sessions role draws, so a script's picker opens in a program already
 // running (FZTA-25).
 //
 // Exit codes follow fzf: 0 selected, 1 no input, 2 failed (logged), 130 cancelled.
@@ -27,11 +27,11 @@ import (
 	"strconv"
 	"strings"
 
+	"forgejo.romaine.life/ordos/fzt-terminal/internal/faillog"
+	"forgejo.romaine.life/ordos/fzt-terminal/tui"
+	"forgejo.romaine.life/ordos/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/render"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt-terminal/internal/faillog"
-	"github.com/romaine-life/fzt-terminal/tui"
-	"github.com/romaine-life/fzt/core"
-	"github.com/romaine-life/fzt/render"
 )
 
 // IO is where a picker reads its rows, writes its pick and its errors, and draws.

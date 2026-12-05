@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"forgejo.romaine.life/ordos/fzt/core"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt/core"
 )
 
 const loopYAML = `

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/romaine-life/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/core"
 )
 
 // descColumnItems is a menu whose longest name sits outside the folder the

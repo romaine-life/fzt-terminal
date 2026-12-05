@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"strings"
 
+	"forgejo.romaine.life/ordos/fzt-frontend"
+	"forgejo.romaine.life/ordos/fzt-terminal/tui"
+	"forgejo.romaine.life/ordos/fzt/core"
+	"forgejo.romaine.life/ordos/fzt/render"
 	"github.com/gdamore/tcell/v2"
-	"github.com/romaine-life/fzt-frontend"
-	"github.com/romaine-life/fzt-terminal/tui"
-	"github.com/romaine-life/fzt/core"
-	"github.com/romaine-life/fzt/render"
 )
 
 // Options configure a session.

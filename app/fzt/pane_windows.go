@@ -1,10 +1,6 @@
-package main
+package fzt
 
-import (
-	"os"
-
-	"golang.org/x/sys/windows"
-)
+import "os"
 
 // paneSupported: Windows can wait for any process by its handle.
 const paneSupported = true
@@ -19,15 +15,4 @@ func waitForProcess(pid int) error {
 	}
 	_, err = p.Wait()
 	return err
-}
-
-// tmuxProgram is a program and its arguments as split-window takes them. The
-// Windows tmux joins them with spaces into the command line it starts, so each
-// is quoted the way CreateProcess splits them (fzt-automate's tmuxProgram).
-func tmuxProgram(argv []string) []string {
-	out := make([]string, len(argv))
-	for i, a := range argv {
-		out[i] = windows.EscapeArg(a)
-	}
-	return out
 }
