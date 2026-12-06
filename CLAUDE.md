@@ -1,6 +1,6 @@
 # fzt-terminal
 
-Terminal renderer for fzt. Provides the tcell-based full-screen TUI that's consumed as a Go library by `fzt-automate`, `fzt-picker`, and `fzt-browser`'s headless session. Imports the fzt engine (`forgejo.romaine.life/ordos/fzt`) for state and scoring, and `forgejo.romaine.life/ordos/fzt-frontend` for the command palette and shared interaction behavior.
+The `fzt` command and `fztbench`, in Rust on the Rust fzt engine (`forgejo.romaine.life/ordos/fzt`) for state, scoring and drawing, and `forgejo.romaine.life/ordos/fzt-frontend` for the command palette's sync, save and sign-in. It was the tcell-based terminal renderer that Go programs drew their menus with; that Go went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50) (below).
 
 The other half of the old fzt-terminal — the browser renderer and the WASM bridge — now lives at `github.com/romaine-life/fzt-browser`. The shell-automation CLI lives at `forgejo.romaine.life/ordos/fzt-automate`. The command palette + credential + API sync live at `forgejo.romaine.life/ordos/fzt-frontend`. See the 2026-04-16 split history at the bottom.
 
@@ -8,7 +8,7 @@ The other half of the old fzt-terminal — the browser renderer and the WASM bri
 
 The `fzt` command and `fztbench` are Rust: the crate `fzt-terminal` at the repo root (`src/`), on the Rust fzt (ordos/fzt `rust/`), whose loop holds the item editor, ANSI colours, the menu check and a served terminal. `fzt_terminal::run` is ordos's `fzt` role (`ordos.toml`); `src/main.rs` is fzt as its own program; `src/picker.rs` is the picker (its flags through goflag, the Go flag package's port, so usage and errors read as before), `--filter`, and the rows read from a pipe; `src/pane.rs` is `--pane` in the world's language (the at-language crate); `src/faillog.rs` the failure log (logline); `src/bin/fztbench.rs` the in-process timings. fzt-automate's resident runs `fzt_terminal::picker::main` on a served terminal.
 
-The Go `tui` and `host` packages stay: at-claude, guitar-tabs, gvoice-tui, ozzy-mari-extravaganza and recorder still draw their menus through `tui`, and `host/suite_test.go` records the Rust fzt's shared cases. `tui/loopcases_test.go` records the menu loop's cases into an fzt checkout (fzt's `testdata/loop`). The Go programs (`app/fzt`, `cmd/fzt`, `cmd/fztbench`) are gone; the sections below that name them describe the Rust files that replace them. The Go `picker` package and `internal/faillog` went once fzt-automate was Rust (ATT-139).
+The Go `tui` and `host` packages went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program drew menus through them; v0.1.251 is the last tag with them. There, `host/suite_test.go` recorded the Rust fzt's shared cases and `tui/loopcases_test.go` the menu loop's (fzt's CLAUDE.md says how to run them). The sections below that describe `tui/`, `host/` and the Go programs describe that Go, at that tag; the Rust files above replace them.
 
 The Rust picker is held to the Go one by `tests/data/picker.json`, recorded by `testdata/compare` (its own Go module on fzt-terminal v0.1.249, the last Go picker: `cd testdata/compare && go run . ../../tests/data/picker.json`): rows and flags in, stdout, stderr and the exit code out, keys pressed for interactive cases; `tests/picker.rs` replays it. Recorded on Windows (paths in the messages).
 
@@ -287,11 +287,10 @@ cargo test -j 4
 
 ## CI
 
-The repo lives on Forgejo (<https://forgejo.romaine.life/ordos/fzt-terminal>), which push-mirrors to GitHub, so Go module paths stay `github.com/...`. It keeps no workflows of its own: its CI is pipeline-templates' `go` and `release` suites, set by its entry in pipeline-templates' `fleet.json` (PIPT-12).
+The repo lives on Forgejo (<https://forgejo.romaine.life/ordos/fzt-terminal>), which push-mirrors to GitHub. It keeps no workflows of its own: its CI is pipeline-templates' `rust` and `release` suites, set by its topics (PIPT-78).
 
-- **Pull requests:** gofmt, `go vet` and `go test` on the Windows runner, and the release build when packaging inputs change.
-- **Merges:** each merge that changes the code releases the next `v0.1.N` (also the Go module tag consumers `go get`): `cmd/fzt` for windows/amd64, linux/amd64 and darwin/arm64 as `fzt-<os>-<arch>[.exe]` and `cmd/fztbench` as `fztbench-windows-amd64.exe`, signed, then the push mirror is synced and the release's delivery runs at-update, which installs `fztbench.exe` on every home PC under `C:\Program Files\at-home\fzt` (not `fzt.exe`, FT-17). The suite stamps `main.version`, which `cmd/fzt` hands to `render.Version` (`version.go`).
-- **Take-ups:** `fleet.json` names `forgejo.romaine.life/ordos/fzt` and `forgejo.romaine.life/ordos/fzt-frontend` as this repo's `go.dependencies`; when either releases a change it is delivering, `strip-owner` starts the Go suite's take-up here. Downstream consumers (`fzt-picker`, `fzt-automate`, `fzt-browser`) take this repo up the same way.
+- **Pull requests:** the rust suite's checks and tests on the Windows runner.
+- **Merges:** each merge that changes the code takes the next `v0.1.N` tag, which ordos takes the crate by; ordos's own release delivers `fzt` (anvil writes ordos's bump).
 
 Run `pull-request check` before a push; it runs the suites' checks locally.
 
