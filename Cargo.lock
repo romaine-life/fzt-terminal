@@ -35,7 +35,7 @@ checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
 [[package]]
 name = "at-language"
 version = "0.0.0"
-source = "git+https://forgejo.romaine.life/ordos/language?tag=v0.1.0#b146891f0532af2b78038aad9e836b1fb6009d84"
+source = "git+https://forgejo.romaine.life/ordos/language#85a1fc0d981d2c82bb73ed664e1eba44624334af"
 dependencies = [
  "cc",
  "libc",
@@ -64,7 +64,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 [[package]]
 name = "buildinfo"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/buildinfo?tag=v0.1.12#fe4765afee316731458140b441209900b7a0df5e"
+source = "git+https://forgejo.romaine.life/ordos/buildinfo#fe4765afee316731458140b441209900b7a0df5e"
 dependencies = [
  "goos",
  "gopath",
@@ -274,7 +274,7 @@ dependencies = [
 [[package]]
 name = "fzt"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/fzt?tag=v0.2.136#82c54dadff70208ab566c8857e4a05ef08756bd7"
+source = "git+https://forgejo.romaine.life/ordos/fzt#89407a2b85e103a36eac604e7ec532db5c073f6e"
 dependencies = [
  "crossterm",
  "gopath",
@@ -303,7 +303,7 @@ dependencies = [
 [[package]]
 name = "goflag"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/goflag?tag=v0.1.5#e311367fb8c77a6a9c4b487eb0a1fd3b3ae72b87"
+source = "git+https://forgejo.romaine.life/ordos/goflag#e311367fb8c77a6a9c4b487eb0a1fd3b3ae72b87"
 dependencies = [
  "gostrings",
  "gotime",
@@ -516,7 +516,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "logline"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/ordos/logline?tag=v0.1.10#85d94773f4a9bb87ece4ce3304069a68c11fac7c"
+source = "git+https://forgejo.romaine.life/ordos/logline#85d94773f4a9bb87ece4ce3304069a68c11fac7c"
 dependencies = [
  "chrono",
  "gostrings",
