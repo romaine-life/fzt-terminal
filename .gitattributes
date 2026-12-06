@@ -1,2 +1,0 @@
-# gofmt writes LF: testdata/compare, the Go picker's recorder.
-*.go text eol=lf
