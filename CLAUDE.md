@@ -8,9 +8,7 @@ The other half of the old fzt-terminal — the browser renderer and the WASM bri
 
 The `fzt` command and `fztbench` are Rust: the crate `fzt-terminal` at the repo root (`src/`), on the Rust fzt (ordos/fzt `rust/`), whose loop holds the item editor, ANSI colours, the menu check and a served terminal. `fzt_terminal::run` is ordos's `fzt` role (`ordos.toml`); `src/main.rs` is fzt as its own program; `src/picker.rs` is the picker (its flags through goflag, the Go flag package's port, so usage and errors read as before), `--filter`, and the rows read from a pipe; `src/pane.rs` is `--pane` in the world's language (the at-language crate); `src/faillog.rs` the failure log (logline); `src/bin/fztbench.rs` the in-process timings. fzt-automate's resident runs `fzt_terminal::picker::main` on a served terminal.
 
-The Go `tui` and `host` packages went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program drew menus through them; v0.1.251 is the last tag with them. There, `host/suite_test.go` recorded the Rust fzt's shared cases and `tui/loopcases_test.go` the menu loop's (fzt's CLAUDE.md says how to run them). The sections below that describe `tui/`, `host/` and the Go programs describe that Go, at that tag; the Rust files above replace them.
-
-The Rust picker is held to the Go one by `tests/data/picker.json`, recorded by `testdata/compare` (its own Go module on fzt-terminal v0.1.249, the last Go picker: `cd testdata/compare && go run . ../../tests/data/picker.json`): rows and flags in, stdout, stderr and the exit code out, keys pressed for interactive cases; `tests/picker.rs` replays it. Recorded on Windows (paths in the messages).
+The Go `tui` and `host` packages went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program drew menus through them; v0.1.251 is the last tag with them. The sections below that describe `tui/`, `host/` and the Go programs describe that Go, at that tag; the Rust files above replace them.
 
 ## Architecture
 
