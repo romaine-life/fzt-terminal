@@ -288,7 +288,7 @@ dependencies = [
 
 [[package]]
 name = "fzt-terminal"
-version = "0.1.253"
+version = "0.1.256"
 dependencies = [
  "at-language",
  "buildinfo",
