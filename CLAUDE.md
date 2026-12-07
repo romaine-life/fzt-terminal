@@ -1,8 +1,8 @@
 # fzt-terminal
 
-The `fzt` command and `fztbench`, in Rust on the Rust fzt engine (`forgejo.romaine.life/ordos/fzt`) for state, scoring and drawing, and `forgejo.romaine.life/ordos/fzt-frontend` for the command palette's sync, save and sign-in. It was the tcell-based terminal renderer that Go programs drew their menus with; that Go went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50) (below).
+The `fzt` command and `fztbench`, in Rust on the Rust fzt engine (`forgejo.romaine.life/ix/fzt`) for state, scoring and drawing, and `forgejo.romaine.life/ordos/fzt-frontend` for the command palette's sync, save and sign-in. It was the tcell-based terminal renderer that Go programs drew their menus with; that Go went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50) (below).
 
-The other half of the old fzt-terminal — the browser renderer and the WASM bridge — now lives at `github.com/romaine-life/fzt-browser`. The shell-automation CLI lives at `forgejo.romaine.life/ordos/fzt-automate`. The command palette + credential + API sync live at `forgejo.romaine.life/ordos/fzt-frontend`. See the 2026-04-16 split history at the bottom.
+The other half of the old fzt-terminal — the browser renderer and the WASM bridge — now lives at `github.com/romaine-life/fzt-browser`. The shell-automation CLI lives at `forgejo.romaine.life/ix/fzt-automate`. The command palette + credential + API sync live at `forgejo.romaine.life/ordos/fzt-frontend`. See the 2026-04-16 split history at the bottom.
 
 ## Rust (ATT-139)
 
@@ -76,7 +76,7 @@ On nelsonpc, 2026-11-30, fzt v0.1.228, 300 entries: in process about 2 ms to ope
 
 `fzt` writes failures, and nothing else, to `%LOCALAPPDATA%\fzt\fzt.log` (or the file `FZT_LOG` names, which tests use), which `appLogs` in the home profile's `machine/state.json` sends to the app log pile (OpenProject FT-1, log-ship's `docs/app-logs.md`). Every exit 2 writes a line: an unknown or bad flag, a `--yaml` that won't load, input that can't be read, a terminal that won't open, a result that can't be written. So does a panic on the main goroutine, which then carries on and dies as before; a fatal runtime error (a concurrent map write) or a panic on another goroutine reaches stderr only. A pick, a cancel, an empty list and `--filter` write nothing.
 
-The pile can be read by any everyday NAS sign-in, so a line never holds a query, a pick, an item, a path or a flag's value: stderr gets the full text, and the picker hands the log a reduced one (`fail`, `flag_error` and the `--yaml` cause in `src/picker.rs`). The flags that were set are logged by name, since they say which tool called fzt. A panic is logged by its runtime error text, or only its type for any other value, plus function names and lines. Library callers of `tui` keep their own logs; nothing under `tui/` writes here. Lines are the estate's standard, written by `forgejo.romaine.life/ordos/logline` (OpenProject AHT-204): an `error` line whose message is fixed wording (`couldn't load --yaml`, `bad flag`, `crash`), then fields: `error` (the reduced cause, or a panic's text or type), `stack` for a crash, `flags`, `exe` and `version`, e.g. `2026-11-26T01:58:12.311-08:00 pid=54224 error couldn't read input error="no input: pipe a list in or pass --yaml" flags="" exe=fzt.exe version=v0.1.140`. A line is one write, so concurrent fzts keep it whole (the Go `internal/faillog` tested this across processes), and the file rolls to `fzt.log.old` past 1 MiB.
+The pile can be read by any everyday NAS sign-in, so a line never holds a query, a pick, an item, a path or a flag's value: stderr gets the full text, and the picker hands the log a reduced one (`fail`, `flag_error` and the `--yaml` cause in `src/picker.rs`). The flags that were set are logged by name, since they say which tool called fzt. A panic is logged by its runtime error text, or only its type for any other value, plus function names and lines. Library callers of `tui` keep their own logs; nothing under `tui/` writes here. Lines are the estate's standard, written by `forgejo.romaine.life/ix/logline` (OpenProject AHT-204): an `error` line whose message is fixed wording (`couldn't load --yaml`, `bad flag`, `crash`), then fields: `error` (the reduced cause, or a panic's text or type), `stack` for a crash, `flags`, `exe` and `version`, e.g. `2026-11-26T01:58:12.311-08:00 pid=54224 error couldn't read input error="no input: pipe a list in or pass --yaml" flags="" exe=fzt.exe version=v0.1.140`. A line is one write, so concurrent fzts keep it whole (the Go `internal/faillog` tested this across processes), and the file rolls to `fzt.log.old` past 1 MiB.
 
 ### `tui/` -- Terminal renderer
 
@@ -256,7 +256,7 @@ New code adds no Alt or Meta binding, nor a Ctrl binding beyond Ctrl+C and Ctrl+
 
 ## Dependencies
 
-- `forgejo.romaine.life/ordos/fzt` -- engine (state, scoring, tree logic, YAML parsing, render abstractions)
+- `forgejo.romaine.life/ix/fzt` -- engine (state, scoring, tree logic, YAML parsing, render abstractions)
 - `forgejo.romaine.life/ordos/fzt-frontend` -- command palette, identity, action routing, credential store, API-backed menu sync
 - `github.com/gdamore/tcell/v2` -- terminal screen library
 - `golang.org/x/term` -- raw terminal mode
@@ -264,7 +264,7 @@ New code adds no Alt or Meta binding, nor a Ctrl binding beyond Ctrl+C and Ctrl+
 
 ## Building
 
-The `tui` package is a library; consumers (`fzt-automate`, `fzt-picker`, `fzt-browser`) import `forgejo.romaine.life/ordos/fzt-terminal/tui` and handle their own builds.
+The `tui` package is a library; consumers (`fzt-automate`, `fzt-picker`, `fzt-browser`) import `forgejo.romaine.life/ix/fzt-terminal/tui` and handle their own builds.
 
 `cmd/fzt` is the `fzt` binary: an fzf-style picker. The picker is the `picker` package (`picker.Main(args, picker.IO)`), so fzt-automate `--serve` runs the same flags on a screen the sessions role draws, its rows and pick through the IO it is given and a row's relative path read from the caller's folder (`IO.Dir`, FZTA-25); `cmd/fzt` runs it in its terminal and adds `--pane`. Pipe lines in (or pass `--yaml`), get the selection on stdout; exit 130 on cancel, 1 on empty input. `--filter "query"` prints ranked matches without a UI (this replaces the engine repo's old scoring-only CLI). Piped lists render with the same tree renderer as fzt-automate (search box panel, icon column), so every fzt picker looks alike. `--height` is accepted and ignored for fzf compatibility. The `:` palette is off (`HidePalette`) — a plain picker has no commands. `--tiered` makes piped rows a tree: the first column is depth, a row holds the deeper rows after it, Enter opens it in place and Esc or Backspace backs up (`linkTree`; parent indices count from the first row after the header lines, which the state sets apart). `--input-col N` makes a row whose field N is set ask for text on Enter, that field as the hint, and print the selection, a tab and the text. `--tags-col N` reads a row's tags (separated by spaces or commas) from field N for tag search. All three serve the ordos command palette (at-tmux's `palette open`). Shell scripts across shell-config (`pop`, `ws-load`, `vcs`, the profile-5 Tab handler) call it by name.
 
@@ -287,7 +287,7 @@ cargo test -j 4
 
 ## CI
 
-The repo lives on Forgejo (<https://forgejo.romaine.life/ordos/fzt-terminal>), which push-mirrors to GitHub. It keeps no workflows of its own: its CI is pipeline-templates' `rust` and `release` suites, set by its topics (PIPT-78).
+The repo lives on Forgejo (<https://forgejo.romaine.life/ix/fzt-terminal>), which push-mirrors to GitHub. It keeps no workflows of its own: its CI is pipeline-templates' `rust` and `release` suites, set by its topics (PIPT-78).
 
 - **Pull requests:** the rust suite's checks and tests on the Windows runner.
 - **Merges:** each merge that changes the code takes the next `v0.1.N` tag, which ordos takes the crate by; ordos's own release delivers `fzt` (anvil writes ordos's bump).
@@ -340,7 +340,7 @@ Menu CRUD used to live in `packages/routes/` here (`@nelsong6/fzt-terminal-route
 
 ### 2026-04-20
 
-1. **Escape in search exits to normal mode before clearing query** -- First Escape from search with a non-empty query now flips to normal mode with the query preserved (Vim insert→normal analog); second Escape resumes the old cascade and clears the query. Motivation: user reported the prior "clear query in one shot" behavior fought Vim muscle memory — Escape should leave the free-typing mode without wiping what was typed. Engine change in [ordos/fzt#12](https://forgejo.romaine.life/ordos/fzt/issues/12) (fzt v0.2.70); docs here rebased cascade step numbering (6 steps now, with a new step 2 for the normal-mode transition), updated the Escape row in the key table, and corrected the two retired-Ctrl replacement rows (Ctrl+U, Ctrl+W) to reflect that clearing the query now takes two presses (or Shift+Backspace). Shift+Backspace behavior unchanged — still resets to home in one gesture.
+1. **Escape in search exits to normal mode before clearing query** -- First Escape from search with a non-empty query now flips to normal mode with the query preserved (Vim insert→normal analog); second Escape resumes the old cascade and clears the query. Motivation: user reported the prior "clear query in one shot" behavior fought Vim muscle memory — Escape should leave the free-typing mode without wiping what was typed. Engine change in [ordos/fzt#12](https://forgejo.romaine.life/ix/fzt/issues/12) (fzt v0.2.70); docs here rebased cascade step numbering (6 steps now, with a new step 2 for the normal-mode transition), updated the Escape row in the key table, and corrected the two retired-Ctrl replacement rows (Ctrl+U, Ctrl+W) to reflect that clearing the query now takes two presses (or Shift+Backspace). Shift+Backspace behavior unchanged — still resets to home in one gesture.
 
 ### 2026-04-15
 

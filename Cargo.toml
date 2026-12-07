@@ -4,7 +4,7 @@ version = "0.1.253"
 edition = "2024"
 description = "fzt's command line in Rust: the fzt role (the picker, --filter and --pane) and fztbench, on the Rust fzt"
 license = "MIT"
-repository = "https://forgejo.romaine.life/ordos/fzt-terminal"
+repository = "https://forgejo.romaine.life/ix/fzt-terminal"
 publish = false
 
 [lib]
@@ -20,15 +20,15 @@ path = "src/bin/fztbench.rs"
 
 [dependencies]
 # The engine, its loop and its renderer.
-fzt = { git = "https://forgejo.romaine.life/ordos/fzt" }
+fzt = { git = "https://forgejo.romaine.life/ix/fzt" }
 # --pane asks the world for its split in the world's own language.
-at-language = { git = "https://forgejo.romaine.life/ordos/language" }
+at-language = { git = "https://forgejo.romaine.life/ix/language" }
 # Go's flag package: fzt's flags parsed, and their errors and usage worded, as the Go fzt's.
-goflag = { git = "https://forgejo.romaine.life/ordos/goflag" }
+goflag = { git = "https://forgejo.romaine.life/ix/goflag" }
 # The failure log's lines, the estate's standard.
-logline = { git = "https://forgejo.romaine.life/ordos/logline" }
+logline = { git = "https://forgejo.romaine.life/ix/logline" }
 # fzt --version names the release, as the Go fzt's buildinfo.Version().
-buildinfo = { git = "https://forgejo.romaine.life/ordos/buildinfo" }
+buildinfo = { git = "https://forgejo.romaine.life/ix/buildinfo" }
 
 # --pane waits on the split's process by its handle.
 [target.'cfg(windows)'.dependencies]
