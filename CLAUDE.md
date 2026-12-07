@@ -1,12 +1,12 @@
 # fzt-terminal
 
-The `fzt` command and `fztbench`, in Rust on the Rust fzt engine (`forgejo.romaine.life/ix/fzt`) for state, scoring and drawing, and `forgejo.romaine.life/ordos/fzt-frontend` for the command palette's sync, save and sign-in. It was the tcell-based terminal renderer that Go programs drew their menus with; that Go went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50) (below).
+The `fzt` command and `fztbench`, in Rust on the Rust fzt engine (`forgejo.romaine.life/ix/fzt`) for state, scoring and drawing, and `forgejo.romaine.life/ix/fzt-frontend` for the command palette's sync, save and sign-in. It was the tcell-based terminal renderer that Go programs drew their menus with; that Go went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50) (below).
 
-The other half of the old fzt-terminal — the browser renderer and the WASM bridge — now lives at `github.com/romaine-life/fzt-browser`. The shell-automation CLI lives at `forgejo.romaine.life/ix/fzt-automate`. The command palette + credential + API sync live at `forgejo.romaine.life/ordos/fzt-frontend`. See the 2026-04-16 split history at the bottom.
+The other half of the old fzt-terminal — the browser renderer and the WASM bridge — now lives at `github.com/romaine-life/fzt-browser`. The shell-automation CLI lives at `forgejo.romaine.life/ix/fzt-automate`. The command palette + credential + API sync live at `forgejo.romaine.life/ix/fzt-frontend`. See the 2026-04-16 split history at the bottom.
 
 ## Rust (ATT-139)
 
-The `fzt` command and `fztbench` are Rust: the crate `fzt-terminal` at the repo root (`src/`), on the Rust fzt (ordos/fzt `rust/`), whose loop holds the item editor, ANSI colours, the menu check and a served terminal. `fzt_terminal::run` is ordos's `fzt` role (ix/ix's `src/main.rs`); `src/main.rs` is fzt as its own program; `src/picker.rs` is the picker (its flags through goflag, the Go flag package's port, so usage and errors read as before), `--filter`, and the rows read from a pipe; `src/pane.rs` is `--pane` in the world's language (the at-language crate); `src/faillog.rs` the failure log (logline); `src/bin/fztbench.rs` the in-process timings. fzt-automate's resident runs `fzt_terminal::picker::main` on a served terminal.
+The `fzt` command and `fztbench` are Rust: the crate `fzt-terminal` at the repo root (`src/`), on the Rust fzt (ix/fzt `rust/`), whose loop holds the item editor, ANSI colours, the menu check and a served terminal. `fzt_terminal::run` is ix's `fzt` role (ix/ix's `src/main.rs`); `src/main.rs` is fzt as its own program; `src/picker.rs` is the picker (its flags through goflag, the Go flag package's port, so usage and errors read as before), `--filter`, and the rows read from a pipe; `src/pane.rs` is `--pane` in the world's language (the at-language crate); `src/faillog.rs` the failure log (logline); `src/bin/fztbench.rs` the in-process timings. fzt-automate's resident runs `fzt_terminal::picker::main` on a served terminal.
 
 The Go `tui` and `host` packages went with [ORD-50](https://openproject.home.romaine.life/wp/ORD-50), once no Go program drew menus through them; v0.1.251 is the last tag with them. The sections below that describe `tui/`, `host/` and the Go programs describe that Go, at that tag; the Rust files above replace them.
 
@@ -35,7 +35,7 @@ Consumers of this repo's tui package:
 
 ### fzt-frontend (imported, not in this repo)
 
-Shared frontend behavior lives in `forgejo.romaine.life/ordos/fzt-frontend`:
+Shared frontend behavior lives in `forgejo.romaine.life/ix/fzt-frontend`:
 
 Shared frontend behavior imported by every fzt app:
 
@@ -61,7 +61,7 @@ Each case also records the screen this session draws at every step (`screens`: i
 
 ### `cmd/fztbench/` -- how fast a menu opens, loaded or fresh
 
-`fztbench` times an fzt menu two ways, so the comparison behind FT-17's resident helper can be rerun whenever fzt's engine or the way the sessions role opens fzt changes (FT-18). In process, with fzt's engine already running, as the resident fzt-automate holds it: opening a menu to its first frame, and each key to its next frame. In a new pane, as the at menu's `palette open` opens fzt today: a fresh program started directly (no shell) on a `tmux-throwaway` server, from the command reaching tmux to the program running and to `fzt.exe`'s first row reaching tmux, read through a control-mode client that also sends the commands, so no ordos client start is counted. Drawing on screen isn't counted, so a real popup is a little slower. It prints every sample, then each measurement's median, fastest and slowest, and never passes or fails: a timing threshold would be a flaky test. Windows only. Releases ship it and at-update installs it in `C:\Program Files\at-home\fzt\current`. Home PCs no longer install `fzt.exe` (FT-17, 2026-12-01), so the new-pane half runs only when `--exe` names an fzt.exe build.
+`fztbench` times an fzt menu two ways, so the comparison behind FT-17's resident helper can be rerun whenever fzt's engine or the way the sessions role opens fzt changes (FT-18). In process, with fzt's engine already running, as the resident fzt-automate holds it: opening a menu to its first frame, and each key to its next frame. In a new pane, as the at menu's `palette open` opens fzt today: a fresh program started directly (no shell) on a `tmux-throwaway` server, from the command reaching tmux to the program running and to `fzt.exe`'s first row reaching tmux, read through a control-mode client that also sends the commands, so no ix client start is counted. Drawing on screen isn't counted, so a real popup is a little slower. It prints every sample, then each measurement's median, fastest and slowest, and never passes or fails: a timing threshold would be a flaky test. Windows only. Releases ship it and at-update installs it in `C:\Program Files\at-home\fzt\current`. Home PCs no longer install `fzt.exe` (FT-17, 2026-12-01), so the new-pane half runs only when `--exe` names an fzt.exe build.
 
 ```powershell
 & "C:\Program Files\at-home\fzt\current\fztbench.exe"   # in process only
@@ -255,7 +255,7 @@ New code adds no Alt or Meta binding, nor a Ctrl binding beyond Ctrl+C and Ctrl+
 ## Dependencies
 
 - `forgejo.romaine.life/ix/fzt` -- engine (state, scoring, tree logic, YAML parsing, render abstractions)
-- `forgejo.romaine.life/ordos/fzt-frontend` -- command palette, identity, action routing, credential store, API-backed menu sync
+- `forgejo.romaine.life/ix/fzt-frontend` -- command palette, identity, action routing, credential store, API-backed menu sync
 - `github.com/gdamore/tcell/v2` -- terminal screen library
 - `golang.org/x/term` -- raw terminal mode
 - `golang.org/x/sys` -- Windows console API
@@ -264,7 +264,7 @@ New code adds no Alt or Meta binding, nor a Ctrl binding beyond Ctrl+C and Ctrl+
 
 The `tui` package is a library; consumers (`fzt-automate`, `fzt-picker`, `fzt-browser`) import `forgejo.romaine.life/ix/fzt-terminal/tui` and handle their own builds.
 
-`cmd/fzt` is the `fzt` binary: an fzf-style picker. The picker is the `picker` package (`picker.Main(args, picker.IO)`), so fzt-automate `--serve` runs the same flags on a screen the sessions role draws, its rows and pick through the IO it is given and a row's relative path read from the caller's folder (`IO.Dir`, FZTA-25); `cmd/fzt` runs it in its terminal and adds `--pane`. Pipe lines in (or pass `--yaml`), get the selection on stdout; exit 130 on cancel, 1 on empty input. `--filter "query"` prints ranked matches without a UI (this replaces the engine repo's old scoring-only CLI). Piped lists render with the same tree renderer as fzt-automate (search box panel, icon column), so every fzt picker looks alike. `--height` is accepted and ignored for fzf compatibility. The `:` palette is off (`HidePalette`) — a plain picker has no commands. `--tiered` makes piped rows a tree: the first column is depth, a row holds the deeper rows after it, Enter opens it in place and Esc or Backspace backs up (`linkTree`; parent indices count from the first row after the header lines, which the state sets apart). `--input-col N` makes a row whose field N is set ask for text on Enter, that field as the hint, and print the selection, a tab and the text. `--tags-col N` reads a row's tags (separated by spaces or commas) from field N for tag search. All three serve the ordos command palette (at-tmux's `palette open`). Shell scripts across shell-config (`pop`, `ws-load`, `vcs`, the profile-5 Tab handler) call it by name.
+`cmd/fzt` is the `fzt` binary: an fzf-style picker. The picker is the `picker` package (`picker.Main(args, picker.IO)`), so fzt-automate `--serve` runs the same flags on a screen the sessions role draws, its rows and pick through the IO it is given and a row's relative path read from the caller's folder (`IO.Dir`, FZTA-25); `cmd/fzt` runs it in its terminal and adds `--pane`. Pipe lines in (or pass `--yaml`), get the selection on stdout; exit 130 on cancel, 1 on empty input. `--filter "query"` prints ranked matches without a UI (this replaces the engine repo's old scoring-only CLI). Piped lists render with the same tree renderer as fzt-automate (search box panel, icon column), so every fzt picker looks alike. `--height` is accepted and ignored for fzf compatibility. The `:` palette is off (`HidePalette`) — a plain picker has no commands. `--tiered` makes piped rows a tree: the first column is depth, a row holds the deeper rows after it, Enter opens it in place and Esc or Backspace backs up (`linkTree`; parent indices count from the first row after the header lines, which the state sets apart). `--input-col N` makes a row whose field N is set ask for text on Enter, that field as the hint, and print the selection, a tab and the text. `--tags-col N` reads a row's tags (separated by spaces or commas) from field N for tag search. All three serve the ix command palette (at-tmux's `palette open`). Shell scripts across shell-config (`pop`, `ws-load`, `vcs`, the profile-5 Tab handler) call it by name.
 
 Checklists (the engine's `Item.Checklist`): with `--tiered`, `--checklist-col N` makes a folder whose field N is set a folder of checkboxes, and `--ticked-col N` ticks a row whose field N is set as the menu opens (fields count after the depth column). Inside the folder Enter or a click ticks a row; picking any other row prints the pick, then each ticked row, a line each. The renderer draws a checkbox in place of a checklist row's icon (`TickedIcon`, `UntickedIcon`) and counts the ticked rows at the right of the search box (`drawTickCount`).
 
@@ -288,7 +288,7 @@ cargo test -j 4
 The repo lives on Forgejo (<https://forgejo.romaine.life/ix/fzt-terminal>), which push-mirrors to GitHub. It keeps no workflows of its own: its CI is pipeline-templates' `rust` and `release` suites, set by its topics (PIPT-78).
 
 - **Pull requests:** the rust suite's checks and tests on the Windows runner.
-- **Merges:** each merge that changes the code takes the next `v0.1.N` tag, which ordos takes the crate by; ordos's own release delivers `fzt` (anvil writes ordos's bump).
+- **Merges:** each merge that changes the code takes the next `v0.1.N` tag, which ix takes the crate by; ix's own release delivers `fzt` (anvil writes ix's bump).
 
 Run `pull-request check` before a push; it runs the suites' checks locally.
 
@@ -338,7 +338,7 @@ Menu CRUD used to live in `packages/routes/` here (`@nelsong6/fzt-terminal-route
 
 ### 2026-04-20
 
-1. **Escape in search exits to normal mode before clearing query** -- First Escape from search with a non-empty query now flips to normal mode with the query preserved (Vim insert→normal analog); second Escape resumes the old cascade and clears the query. Motivation: user reported the prior "clear query in one shot" behavior fought Vim muscle memory — Escape should leave the free-typing mode without wiping what was typed. Engine change in [ordos/fzt#12](https://forgejo.romaine.life/ix/fzt/issues/12) (fzt v0.2.70); docs here rebased cascade step numbering (6 steps now, with a new step 2 for the normal-mode transition), updated the Escape row in the key table, and corrected the two retired-Ctrl replacement rows (Ctrl+U, Ctrl+W) to reflect that clearing the query now takes two presses (or Shift+Backspace). Shift+Backspace behavior unchanged — still resets to home in one gesture.
+1. **Escape in search exits to normal mode before clearing query** -- First Escape from search with a non-empty query now flips to normal mode with the query preserved (Vim insert→normal analog); second Escape resumes the old cascade and clears the query. Motivation: user reported the prior "clear query in one shot" behavior fought Vim muscle memory — Escape should leave the free-typing mode without wiping what was typed. Engine change in [ix/fzt#12](https://forgejo.romaine.life/ix/fzt/issues/12) (fzt v0.2.70); docs here rebased cascade step numbering (6 steps now, with a new step 2 for the normal-mode transition), updated the Escape row in the key table, and corrected the two retired-Ctrl replacement rows (Ctrl+U, Ctrl+W) to reflect that clearing the query now takes two presses (or Shift+Backspace). Shift+Backspace behavior unchanged — still resets to home in one gesture.
 
 ### 2026-04-15
 

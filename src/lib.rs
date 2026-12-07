@@ -21,11 +21,11 @@ use std::fs::File;
 use std::io::{IsTerminal, Read, Write};
 use std::path::PathBuf;
 
-/// fzt's role in ordos: the name ordos starts it by.
+/// fzt's role in ix: the name ix starts it by.
 pub const ROLE: &str = "fzt";
 
-/// `ordos fzt ...`: `args` are what follows the role's name; the exit code.
-/// fzt starts itself again (--pane's split) as this build's ordos.exe with
+/// `ix fzt ...`: `args` are what follows the role's name; the exit code.
+/// fzt starts itself again (--pane's split) as this build's ix.exe with
 /// the role named, never by the name this process was started by.
 pub fn run(args: Vec<OsString>) -> i32 {
     let program = match at_language::role::file() {

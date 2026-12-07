@@ -1,6 +1,6 @@
 //! `fzt --pane` (Go: app/fzt's pane.go and world.go): the picker put in
 //! front of the person from a program with no terminal of its own, such as
-//! a Claude session's shell. fzt asks the world (ordos) for a split under the
+//! a Claude session's shell. fzt asks the world (ix) for a split under the
 //! pane it runs in (the request's caller, which the world finds from fzt's
 //! process), runs itself there with the same flags, waits for that process
 //! to end, and prints its answer and returns its exit code as if it had run
