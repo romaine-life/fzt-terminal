@@ -1,6 +1,6 @@
 [package]
 name = "fzt-terminal"
-version = "0.1.256"
+version = "0.1.257"
 edition = "2024"
 description = "fzt's command line in Rust: the fzt role (the picker, --filter and --pane) and fztbench, on the Rust fzt"
 license = "MIT"
