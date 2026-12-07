@@ -6,7 +6,8 @@
 
 use std::fmt::Display;
 
-/// Names a file to log to instead of `%LOCALAPPDATA%\fzt\fzt.log`: tests and
+/// Names a file to log to instead of the log the world hands the role (kb
+/// world-owns-every-log; `%LOCALAPPDATA%\fzt\fzt.log` without the launcher): tests and
 /// throwaway runs keep their lines out of the pile with it.
 pub const ENV: &str = "FZT_LOG";
 
