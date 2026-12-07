@@ -389,7 +389,7 @@ pub fn read_lines(input: &mut dyn Read, terminal: bool) -> Result<Vec<String>, S
 /// empty). Surrounding quotes are stripped: PowerShell quotes completions
 /// that contain spaces ('.\My Folder').
 fn is_dir(s: &str, dir: &str) -> bool {
-    let mut s = s.trim_matches(fzt::gostr::is_space);
+    let mut s = s.trim();
     let b = s.as_bytes();
     if b.len() >= 2 && (b[0] == b'\'' || b[0] == b'"') && b[b.len() - 1] == b[0] {
         s = &s[1..s.len() - 1];
@@ -410,7 +410,7 @@ fn parse_int_list(s: &str) -> Vec<isize> {
         return Vec::new();
     }
     s.split(',')
-        .filter_map(|p| p.trim_matches(fzt::gostr::is_space).parse::<isize>().ok())
+        .filter_map(|p| p.trim().parse::<isize>().ok())
         .collect()
 }
 
