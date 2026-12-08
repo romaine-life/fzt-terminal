@@ -16,56 +16,57 @@
 // given bool says it was set, for the log's flags field (Go's Visit). -d is delimiter's shorthand:
 // in Go both wrote one variable, so the one given last wins.
 
+// Values first, then the bools, so the struct packs (clang-tidy's Padding check).
 struct picker_flags {
+    int64_t checklist_col;
+    int64_t depth_penalty;
+    int64_t header_lines;
+    int64_t input_col;
+    int64_t search_depth;
+    int64_t tags_col;
+    int64_t ticked_col;
     str accept_nth;
+    str d;
+    str delimiter;
+    str filter;
+    str header;
+    str height;
+    str layout;
+    str nth;
+    str prompt;
+    str search_cols;
+    str title;
+    str title_pos;
+    str yaml;
     bool accept_nth_given;
     bool ansi;
     bool ansi_given;
     bool border;
     bool border_given;
-    int64_t checklist_col;
     bool checklist_col_given;
-    str d;
     bool d_given;
-    str delimiter;
     bool delimiter_given;
-    int64_t depth_penalty;
     bool depth_penalty_given;
-    str filter;
     bool filter_given;
-    str header;
     bool header_given;
-    int64_t header_lines;
     bool header_lines_given;
-    str height;
     bool height_given;
-    int64_t input_col;
     bool input_col_given;
-    str layout;
     bool layout_given;
-    str nth;
     bool nth_given;
-    str prompt;
     bool prompt_given;
-    str search_cols;
     bool search_cols_given;
-    int64_t search_depth;
     bool search_depth_given;
     bool show_scores;
     bool show_scores_given;
-    int64_t tags_col;
     bool tags_col_given;
-    int64_t ticked_col;
     bool ticked_col_given;
     bool tiered;
     bool tiered_given;
-    str title;
     bool title_given;
-    str title_pos;
     bool title_pos_given;
     bool version;
     bool version_given;
-    str yaml;
     bool yaml_given;
 };
 

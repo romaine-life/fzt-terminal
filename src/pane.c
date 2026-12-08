@@ -122,6 +122,18 @@ void fzterm_remove_folder(str dir) {
     (void)platform_dir_remove(dir, &err);
 }
 
+// Sets why --pane failed: shown (formatted) for whoever ran fzt, logged (fixed wording) for the log.
+[[gnu::format(printf, 3, 4)]] static void failed_set(struct fzterm_pane_failed *f, const char *logged, const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    buf_vformat(&f->shown, format, args);
+    va_end(args);
+    f->logged = logged;
+}
+
+// The split itself, Windows only (fzterm_run_in_pane).
+#ifdef _WIN32
+
 // A new folder fzt-pane-<n> in the temporary folder (Go: os.MkdirTemp), its path in out.
 STATUS static enum status make_temp_dir(struct buf *out, struct error *err) {
     struct buf base = FZTERM_BUF;
@@ -141,14 +153,6 @@ STATUS static enum status make_temp_dir(struct buf *out, struct error *err) {
     }
     buf_drop(&base);
     return result;
-}
-
-[[gnu::format(printf, 3, 4)]] static void failed_set(struct fzterm_pane_failed *f, const char *logged, const char *format, ...) {
-    va_list args;
-    va_start(args, format);
-    buf_vformat(&f->shown, format, args);
-    va_end(args);
-    f->logged = logged;
 }
 
 // ---- the world
@@ -352,6 +356,8 @@ STATUS static enum status split_and_wait(struct lang_world *w, uint32_t pane, in
     buf_drop(&path);
     return result;
 }
+
+#endif
 
 enum status fzterm_run_in_pane(const str *program, size_t program_count, const str *args, size_t count,
                                const struct fzt_strings *lines, struct buf *out, struct buf *errout, int *code,
