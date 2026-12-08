@@ -1,0 +1,13 @@
+# The components fzt-terminal builds with (pipeline-templates suites/c/uses.mjs, ORD-154): one owner/repo a line.
+ix/base
+# fzt's --version and its log lines' version.
+ix/buildinfo
+# fzt's flags, as Go's flag package read them.
+ix/decl
+# The engine: state, scoring, drawing, the terminal.
+ix/fzt
+# --pane's requests to the world (ATT-55).
+ix/language
+# The failure log, in the estate's one line.
+ix/logline
+ix/platform
