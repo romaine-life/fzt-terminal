@@ -157,8 +157,15 @@ STATUS static enum status make_temp_dir(struct buf *out, struct error *err) {
 
 // ---- the world
 
+// The world this runs in: in the world's own process, which is no world's caller, the World this
+// app was handed on its run thread (ORD-1004), borrowed and let go of by let_go without a close.
 STATUS static enum status connect_caller(struct lang_mine *out, struct error *err) {
     *out = (struct lang_mine){0};
+    struct lang_world *app = lang_world_current();
+    if (app != nullptr) {
+        out->world = app;
+        return status_ok;
+    }
     struct platform_caller_facts f;
     platform_caller_facts(alloc_heap(), &f);
     struct lang_caller_facts facts = {
@@ -172,6 +179,15 @@ STATUS static enum status connect_caller(struct lang_mine *out, struct error *er
     platform_caller_facts_drop(&f);
     if (st != status_ok) *err = werr.text;
     return st;
+}
+
+static void let_go(struct lang_mine *mine) {
+    if (mine->world == lang_world_current()) {
+        mine->world = nullptr;
+    } else {
+        lang_world_close(mine->world);
+    }
+    lang_mine_drop(mine);
 }
 
 static struct lang_target pane_target(struct lang_pane_id *id) {
@@ -401,8 +417,7 @@ enum status fzterm_run_in_pane(const str *program, size_t program_count, const s
         }
         buf_drop(&dir);
     }
-    lang_world_close(mine.world);
-    lang_mine_drop(&mine);
+    let_go(&mine);
     return result;
 #endif
 }
