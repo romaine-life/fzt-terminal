@@ -37,6 +37,9 @@ struct fzterm_reader {
     enum status (*read)(void *self, void *buffer, size_t cap, size_t *got, struct error *err);
 };
 
+// A stop another thread ends a running picker's menu with (fzterm_stop_now, src/internal.h).
+struct fzterm_stop;
+
 // Where a picker reads its rows, writes its pick and its errors, and draws.
 struct fzterm_io {
     struct fzterm_reader in;
@@ -52,6 +55,9 @@ struct fzterm_io {
     // The folder a row's relative path is read from (a folder gets its icon); empty is this
     // process's.
     str dir;
+    // What another thread may end the menu with, which then ends as cancelled (130); nullptr for
+    // none. A --pane split's: its caller ending closes it (ORD-985).
+    struct fzterm_stop *stop;
 };
 
 // Runs the picker with args (fzt's flags) and returns its exit code.

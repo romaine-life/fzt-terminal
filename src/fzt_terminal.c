@@ -8,7 +8,6 @@
 #include "internal.h"
 
 #include <language.h>
-#include <stdlib.h>
 
 // ---- where this fzt reads and writes
 
@@ -24,8 +23,8 @@ struct streams {
     struct buf dir;
     struct buf input;
     struct fzterm_text_reader input_reader;
-    // Under --pane-io on Windows: the thread waiting for the asking fzt to end.
-    struct platform_queue *caller_ended;
+    // Under --pane-io on Windows: the asking fzt's watch, and the thread waiting on it.
+    struct watch *watch;
     struct platform_thread *watcher;
 };
 
@@ -45,15 +44,15 @@ static void streams_standard(struct streams *s) {
     };
 }
 
-// The asking fzt's end: nobody can read an answer now, so the split closes and takes the folder
-// with it. A closed queue is this fzt ending first.
+// The asking fzt's end: nobody can read an answer now, so the split's menu closes (130) and the
+// split takes the folder with it as it ends. A closed queue is this fzt ending first. Never the
+// process's exit: in the world the split is an app on a thread of the world's one process, and
+// an exit there ended the world (ORD-985). Each split has its own.
 struct watch {
     struct platform_queue *ended;
     bool gone;
-    struct buf dir;
+    struct fzterm_stop stop;
 };
-
-static struct watch watched;
 
 static void watch_caller(void *arg) {
     struct watch *w = arg;
@@ -61,8 +60,7 @@ static void watch_caller(void *arg) {
         struct platform_input in;
         if (!platform_queue_recv(w->ended, &in)) return;
     }
-    fzterm_remove_folder(buf_str(&w->dir));
-    exit(130);
+    fzterm_stop_now(&w->stop);
 }
 
 // The caller file's process ID: Rust's str::parse::<u32>.
@@ -113,13 +111,16 @@ STATUS static enum status streams_pane_io(struct streams *s, str dir, struct err
     platform_path_join(&path, dir, STR(FZTERM_PANE_CALLER));
     struct error ignored;
     if (platform_file_read(buf_str(&path), &text, &ignored) == status_ok && parse_pid(buf_str(&text), &pid)) {
-        s->caller_ended = platform_queue_new(alloc_heap(), sizeof(struct platform_input));
-        watched = (struct watch){.ended = s->caller_ended, .dir = FZTERM_BUF};
-        buf_put(&watched.dir, dir);
+        struct watch *w = ALLOC(alloc_heap(), struct watch, 1);
+        *w = (struct watch){.ended = platform_queue_new(alloc_heap(), sizeof(struct platform_input))};
+        fzterm_stop_init(&w->stop);
         // A process that can't be watched has already gone.
-        watched.gone = platform_watch(pid, platform_queue_ref(s->caller_ended), &ignored) != status_ok;
-        if (platform_thread_start(watch_caller, &watched, 0, "fzt-caller", &s->watcher, &ignored) != status_ok) {
+        w->gone = platform_watch(pid, platform_queue_ref(w->ended), &ignored) != status_ok;
+        s->watch = w;
+        if (platform_thread_start(watch_caller, w, 0, "fzt-caller", &s->watcher, &ignored) != status_ok) {
             s->watcher = nullptr;
+            // Unwatched, a caller already gone still closes the split.
+            if (w->gone) fzterm_stop_now(&w->stop);
         }
     }
     buf_drop(&text);
@@ -135,7 +136,21 @@ STATUS static enum status streams_pane_io(struct streams *s, str dir, struct err
 // recorded for the fzt that opened the split.
 static int streams_exit(struct streams *s, int code) {
     struct error err;
-    if (s->pane_io) {
+    // The watch ends first, so the caller's end is settled: gone, the folder goes with nothing
+    // written into it.
+    bool caller_gone = false;
+    if (s->watch != nullptr) {
+        platform_queue_close(s->watch->ended);
+        if (s->watcher != nullptr) platform_thread_join(s->watcher);
+        platform_queue_unref(s->watch->ended);
+        caller_gone = fzterm_stop_stopped(&s->watch->stop);
+        fzterm_stop_drop(&s->watch->stop);
+        ALLOC_DROP(alloc_heap(), s->watch, 1);
+        s->watch = nullptr;
+    }
+    if (caller_gone) {
+        fzterm_remove_folder(buf_str(&s->dir));
+    } else if (s->pane_io) {
         struct buf path = FZTERM_BUF;
         platform_path_join(&path, buf_str(&s->dir), STR(FZTERM_PANE_OUT));
         (void)platform_file_write(buf_str(&path), buf_str(&s->out), &err);
@@ -152,12 +167,6 @@ static int streams_exit(struct streams *s, int code) {
     } else {
         if (s->out.len > 0) (void)platform_stdout_write(buf_str(&s->out), &err);
         if (s->errout.len > 0) (void)platform_stderr_write(buf_str(&s->errout), &err);
-    }
-    if (s->caller_ended != nullptr) {
-        platform_queue_close(s->caller_ended);
-        if (s->watcher != nullptr) platform_thread_join(s->watcher);
-        platform_queue_unref(s->caller_ended);
-        buf_drop(&watched.dir);
     }
     buf_drop(&s->out);
     buf_drop(&s->errout);
@@ -232,6 +241,7 @@ static int run_fzt(const str *given, size_t given_count, const str *program, siz
             .in_terminal = s.in_terminal,
             .out = &s.out,
             .errout = &s.errout,
+            .stop = s.watch != nullptr ? &s.watch->stop : nullptr,
         };
         code = streams_exit(&s, fzterm_picker_main(args, count, &io));
     }

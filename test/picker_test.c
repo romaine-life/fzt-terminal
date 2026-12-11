@@ -411,3 +411,78 @@ TEST(the_os_cause_drops_the_path_and_the_code) {
                   STR("The system cannot find the file specified."));
     EXPECT_STR_EQ(fzterm_os_cause(STR("something else"), STR("x")), STR("something else"));
 }
+
+// ---- a stop (ORD-985: a --pane split's caller ending closes its menu, never the process)
+
+// A served screen's frames, dropped; the first one stops the picker when stop is set, so the stop
+// comes while the menu is open.
+struct stop_screen {
+    struct fzterm_stop *stop;
+};
+
+STATUS static enum status stop_screen_write(void *self, str bytes, struct error *err) {
+    (void)bytes;
+    (void)err;
+    struct stop_screen *s = self;
+    if (s->stop != nullptr) {
+        fzterm_stop_now(s->stop);
+        s->stop = nullptr;
+    }
+    return status_ok;
+}
+
+// The picker over two rows on a served screen with stop, typed (may be empty) sent first; its
+// exit code, and its pick in out.
+static int run_stopped(struct fzterm_stop *stop, bool stop_on_draw, const char *typed, struct buf *out) {
+    struct stop_screen drawn = {.stop = stop_on_draw ? stop : nullptr};
+    struct fzt_served screen;
+    struct fzt_served_input input;
+    fzt_served_open(&screen, &input, 40, 10, (struct fzt_served_output){.self = &drawn, .write = stop_screen_write});
+    if (typed[0] != 0) fzt_served_input(&input, str_from(typed));
+    struct buf errout = FZTERM_BUF;
+    struct fzterm_text_reader text = {STR("apple\nbanana\n"), 0};
+    struct fzterm_io io = {
+        .in = fzterm_text_reader(&text),
+        .out = out,
+        .errout = &errout,
+        .screen = &screen,
+        .stop = stop,
+    };
+    int code = fzterm_picker_main(nullptr, 0, &io);
+    fzt_served_input_drop(&input);
+    buf_drop(&errout);
+    return code;
+}
+
+TEST(a_picker_stopped_before_its_menu_opens_ends_as_cancelled) {
+    struct fzterm_stop stop;
+    fzterm_stop_init(&stop);
+    fzterm_stop_now(&stop);
+    struct buf out = FZTERM_BUF;
+    EXPECT_EQ(run_stopped(&stop, false, "", &out), 130);
+    EXPECT_STR_EQ(buf_str(&out), STR(""));
+    buf_drop(&out);
+    fzterm_stop_drop(&stop);
+}
+
+TEST(a_picker_stopped_while_its_menu_is_open_ends_as_cancelled) {
+    struct fzterm_stop stop;
+    fzterm_stop_init(&stop);
+    struct buf out = FZTERM_BUF;
+    EXPECT_EQ(run_stopped(&stop, true, "", &out), 130);
+    EXPECT_STR_EQ(buf_str(&out), STR(""));
+    CHECK(fzterm_stop_stopped(&stop));
+    buf_drop(&out);
+    fzterm_stop_drop(&stop);
+}
+
+TEST(a_picker_with_a_stop_still_picks) {
+    struct fzterm_stop stop;
+    fzterm_stop_init(&stop);
+    struct buf out = FZTERM_BUF;
+    EXPECT_EQ(run_stopped(&stop, false, "ban\r", &out), 0);
+    EXPECT_STR_EQ(buf_str(&out), STR("banana\n"));
+    CHECK(!fzterm_stop_stopped(&stop));
+    buf_drop(&out);
+    fzterm_stop_drop(&stop);
+}

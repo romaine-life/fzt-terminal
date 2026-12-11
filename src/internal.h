@@ -101,4 +101,22 @@ void fzterm_remove_folder(str dir);
 // Waits for process pid to end. A process that can't be watched (already gone) counts as ended.
 void fzterm_wait_for_process(uint32_t pid);
 
+// A running picker's stop. The picker hands its menu over as the menu opens, and fzterm_stop_now
+// closes it from any thread: at once when it is open, else as it opens. It is never a process's
+// exit: in the world a picker is an app on a thread of the world's one process (ORD-985).
+struct fzterm_stop {
+    struct platform_mutex lock;
+    struct fzt_live live; // the menu's, while has_live
+    bool has_live;
+    bool stopped;
+};
+
+void fzterm_stop_init(struct fzterm_stop *s);
+void fzterm_stop_drop(struct fzterm_stop *s);
+// The menu that has opened (live is the menu's own; the stop keeps a handle of its own).
+void fzterm_stop_menu(struct fzterm_stop *s, const struct fzt_live *live);
+// Ends the menu: now if it is open, else as it opens.
+void fzterm_stop_now(struct fzterm_stop *s);
+bool fzterm_stop_stopped(struct fzterm_stop *s);
+
 #endif

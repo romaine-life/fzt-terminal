@@ -11,3 +11,5 @@ ix/language
 # The failure log, in the estate's one line.
 ix/logline
 ix/platform
+# fzt.h is written in tui's types (a served screen's events, the menu's cells).
+ix/tui

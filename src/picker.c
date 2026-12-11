@@ -563,6 +563,62 @@ void fzterm_filter_to(struct buf *out, const struct fzt_items *items, str query,
 // The first line of text.
 static str first_line(str text) { return str_slice(text, 0, str_find(text, STR("\n"))); }
 
+// ---- a stop
+
+void fzterm_stop_init(struct fzterm_stop *s) {
+    *s = (struct fzterm_stop){0};
+    platform_mutex_init(&s->lock);
+}
+
+void fzterm_stop_drop(struct fzterm_stop *s) {
+    if (s->has_live) fzt_live_drop(&s->live);
+    s->has_live = false;
+    platform_mutex_finish(&s->lock);
+}
+
+void fzterm_stop_menu(struct fzterm_stop *s, const struct fzt_live *live) {
+    platform_mutex_lock(&s->lock);
+    if (s->has_live) fzt_live_drop(&s->live);
+    fzt_live_clone(live, &s->live);
+    s->has_live = true;
+    if (s->stopped) fzt_live_close(&s->live);
+    platform_mutex_unlock(&s->lock);
+}
+
+void fzterm_stop_now(struct fzterm_stop *s) {
+    platform_mutex_lock(&s->lock);
+    s->stopped = true;
+    if (s->has_live) fzt_live_close(&s->live);
+    platform_mutex_unlock(&s->lock);
+}
+
+bool fzterm_stop_stopped(struct fzterm_stop *s) {
+    platform_mutex_lock(&s->lock);
+    bool stopped = s->stopped;
+    platform_mutex_unlock(&s->lock);
+    return stopped;
+}
+
+// A stop's menu, which runs as a loop (fzt_terminal_run_loop) so the stop can close it: its first
+// pick (a cancel included) is the answer, and closes it, as fzt_terminal_run's would.
+struct first_pick {
+    struct fzt_terminal_pick *picked;
+    struct fzterm_stop *stop;
+};
+
+static void first_setup(void *self, struct fzt_live *live) {
+    struct first_pick *f = self;
+    fzterm_stop_menu(f->stop, live);
+}
+
+static void first_take(void *self, struct fzt_terminal_pick *pick, struct fzt_live *live) {
+    struct first_pick *f = self;
+    fzt_terminal_pick_drop(f->picked);
+    *f->picked = *pick;
+    *pick = (struct fzt_terminal_pick){0};
+    fzt_live_close(live);
+}
+
 // What follows the flags: the rows, then the ranking or the menu. cfg and items are taken.
 static int pick(const struct picker_run *r, const struct picker_flags *v, str delimiter, struct fzterm_io *io,
                 struct fzt_config *cfg) {
@@ -618,14 +674,23 @@ static int pick(const struct picker_run *r, const struct picker_flags *v, str de
     struct error err;
     struct fzt_served *screen = io->screen;
     io->screen = nullptr;
-    enum status opened = screen != nullptr
-                             ? fzt_terminal_run_on(screen, &items, cfg, buildinfo_version(), &picked, &err)
-                             : fzt_terminal_run(&items, cfg, buildinfo_version(), &picked, &err);
+    enum status opened;
+    if (io->stop != nullptr) {
+        struct first_pick first = {.picked = &picked, .stop = io->stop};
+        struct fzt_terminal_app app = {.self = &first, .setup = first_setup, .on_pick = first_take};
+        opened = screen != nullptr
+                     ? fzt_terminal_run_loop_on(screen, &items, cfg, buildinfo_version(), &app, &err)
+                     : fzt_terminal_run_loop(&items, cfg, buildinfo_version(), &app, &err);
+    } else {
+        opened = screen != nullptr ? fzt_terminal_run_on(screen, &items, cfg, buildinfo_version(), &picked, &err)
+                                   : fzt_terminal_run(&items, cfg, buildinfo_version(), &picked, &err);
+    }
     int code = 0;
     if (opened != status_ok) {
         struct logline_field f = {STR("error"), error_text(&err)};
         code = fail(r, error_text(&err), STR("couldn't open the terminal"), &f, 1);
-    } else if (str_eq(buf_str(&picked.kind), STR("cancel"))) {
+    } else if (str_eq(buf_str(&picked.kind), STR("cancel")) ||
+               (io->stop != nullptr && fzterm_stop_stopped(io->stop))) {
         code = 130;
     } else {
         buf_put(io->out, buf_str(&picked.output));
