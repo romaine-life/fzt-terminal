@@ -70,7 +70,7 @@ struct picker_flags {
     bool yaml_given;
 };
 
-// NOLINTBEGIN(bugprone-macro-parentheses): a member name can't be parenthesized in offsetof.
+// a member name can't be parenthesized in offsetof.
 #define PICKER_FLAG(name, k, member, fallback, usage)                                                              \
     {.long_name = (name),                                                                                          \
      .help = (usage),                                                                                              \
@@ -78,7 +78,6 @@ struct picker_flags {
      .given = offsetof(struct picker_flags, member##_given) + 1,                                                   \
      .default_value = (fallback),                                                                                  \
      .kind = (k)}
-// NOLINTEND(bugprone-macro-parentheses)
 
 // In Go's sorted order, which the log's flags field follows. The delimiter's default is in its
 // usage, as Go quotes it ("\t"), and applied after parsing, since -d shares it.
