@@ -115,12 +115,13 @@ written again as a world test.
 
 ## Build and verify
 
-C, built by [Ammon](https://forgejo.romaine.life/romaine-life/ammon) with its pinned toolchain.
+C, built by [anvil/builder](https://forgejo.romaine.life/anvil/builder) with its pinned toolchain.
 fzt-terminal uses the world's components listed in `uses` (ix/base, ix/buildinfo, ix/decl, ix/fzt,
 ix/language, ix/logline and ix/platform, with what those use in turn) and the outside libraries on
-the world's list (ix/ix `release/outside.pin`). Beside checkouts of each, one `--with` apiece:
+the world's list (ix/ix `release/outside.pin`). In an ix/ix checkout (its ix.md, §8.1), naming this
+one's folder:
 
-    ammon . --name ix/fzt-terminal --with ix/base=<ix/base> --with ix/fzt=<ix/fzt> ... --outside <release/outside.pin> -j 4
+    bootstrap test ix/fzt-terminal=<this checkout>
 
 That builds the program (`out/debug/bin/ix.fzt-terminal`) and the tests under ASan and UBSan, and
 runs them. Keep local builds to four cores (`-j 4`). TESTING.md has the tests and the manual checks.

@@ -21,7 +21,7 @@ in ATT-139). Read README.md for its flags, `--pane`, the failure log and fztbenc
 - Point `LOCALAPPDATA` (`XDG_CACHE_HOME` on Linux) at a temporary folder for any manual run: the
   real log is sent to the NAS, and a test line must never reach it. The tests use `fzterm_log_use`.
 - Never run `--pane` from a test or a manual check on Nelson's server: it splits his pane.
-- Keep local builds to four cores. Before handing over changes, build and test with Ammon (`-j 4`,
-  README's Build and verify) under ASan and UBSan, and run clang-tidy with the C suite's checks and
+- Keep local builds to four cores. Before handing over changes, build and test (README's Build
+  and verify) under ASan and UBSan, and run clang-tidy with the C suite's checks and
   c-checker, the house checker. The C suite runs all of them.
 - getenv only through platform; no escape sequences outside ix/tui.

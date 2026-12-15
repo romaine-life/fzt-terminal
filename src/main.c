@@ -1,5 +1,5 @@
 // fzt as its own program, for this repo's tests; in the world it is the fzt role (fzterm_run).
-// Its first word fztbench runs the in-process timings instead (the Rust's second binary: Ammon
+// Its first word fztbench runs the in-process timings instead (the Rust's second binary: the builder
 // builds one program).
 #include "internal.h"
 

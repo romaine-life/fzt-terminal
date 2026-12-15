@@ -4,7 +4,7 @@
 // leak list have the picker to run over.
 #include "../src/internal.h"
 
-#include <ammon_test.h>
+#include <test_harness.h>
 #include <string.h>
 
 // ---- helpers

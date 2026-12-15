@@ -3,7 +3,7 @@
 // there. Opening a split needs the world's sessions role, so a test never asks for one.
 #include "../src/internal.h"
 
-#include <ammon_test.h>
+#include <test_harness.h>
 
 static void temp_folder(const char *name, struct buf *out) {
     struct buf base = FZTERM_BUF;
