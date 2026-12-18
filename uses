@@ -13,3 +13,5 @@ ix/logline
 ix/platform
 # fzt.h is written in tui's types (a served screen's events, the menu's cells).
 ix/tui
+# --pane's split and its marks, by calls on the core through its run's line (sessions/calls.h).
+ix/sessions

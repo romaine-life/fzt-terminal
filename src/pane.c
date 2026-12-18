@@ -7,6 +7,9 @@
 // reads no TMUX variable.
 #include "internal.h"
 
+#include <sessions/calls.h>
+#include <sessions/door.h>
+
 #include <language.h>
 #include <stdio.h>
 
@@ -157,37 +160,25 @@ STATUS static enum status make_temp_dir(struct buf *out, struct error *err) {
 
 // ---- the world
 
-// The world this runs in: in the world's own process, which is no world's caller, the World this
-// app was handed on its run thread (ORD-1004), borrowed and let go of by let_go without a close.
-STATUS static enum status connect_caller(struct lang_mine *out, struct error *err) {
-    *out = (struct lang_mine){0};
-    struct lang_world *app = lang_world_current();
-    if (app != nullptr) {
-        out->world = app;
-        return status_ok;
-    }
-    struct platform_caller_facts f;
-    platform_caller_facts(alloc_heap(), &f);
-    struct lang_caller_facts facts = {
-        .tty = buf_str(&f.tty),
-        .working_directory = buf_str(&f.working_directory),
-        .parent_pids = {f.parent_pids.items, f.parent_pids.len},
-        .pid = f.pid,
-    };
-    struct lang_world_error werr;
-    enum status st = lang_world_connect_caller(alloc_heap(), buf_str(&f.ix), &facts, out, &werr);
-    platform_caller_facts_drop(&f);
-    if (st != status_ok) *err = werr.text;
-    return st;
-}
+// The ix this runs in: its run's line to the core, and the pane it runs in (its World's caller), which the calls name.
+// Nothing outside ix calls in (kb ix-is-functions-commands-only-in-the-shell).
+struct here {
+    struct sessions_door_line *line;
+    bool has_pane;
+    uint32_t pane;
+};
 
-static void let_go(struct lang_mine *mine) {
-    if (mine->world == lang_world_current()) {
-        mine->world = nullptr;
-    } else {
-        lang_world_close(mine->world);
+STATUS static enum status connect_caller(struct here *out, struct error *err) {
+    *out = (struct here){.line = sessions_core_line_current()};
+    struct lang_world *app = lang_world_current();
+    if (app == nullptr || out->line == nullptr) {
+        error_set(err, "this fzt isn't an app of ix");
+        return status_failed;
     }
-    lang_mine_drop(mine);
+    const struct lang_app_caller *caller = lang_world_app_caller(app);
+    out->has_pane = caller != nullptr && caller->has_pane;
+    out->pane = out->has_pane ? caller->pane : 0;
+    return status_ok;
 }
 
 static struct lang_target pane_target(struct lang_pane_id *id) {
@@ -214,28 +205,30 @@ static int64_t record_number(const struct lang_record *r, enum lang_field f) {
 }
 
 // Asks the world for fields of target's.
-STATUS static enum status query(struct lang_world *w, struct lang_target *target, const enum lang_field *fields,
+STATUS static enum status query(struct sessions_door_line *w, struct lang_target *target, const enum lang_field *fields,
                                 size_t count, struct lang_record **record, struct error *err) {
     struct lang_field_ref refs[2] = {0};
     for (size_t i = 0; i < count; i++) lang_field_ref_set_known(&refs[i], fields[i]);
-    struct lang_query q = {.target = target, .fields = {refs, count}};
-    struct lang_world_error werr;
+    struct sessions_call_error werr;
     *record = nullptr;
-    if (lang_world_query(w, &q, record, &werr) != status_ok) {
-        *err = werr.text;
+    if (sessions_call_record(w, target, refs, count, alloc_heap(), record, &werr) != status_ok) {
+        *err = werr.error;
         return status_failed;
     }
     return status_ok;
 }
 
 // The pane this fzt runs in and its height in rows.
-STATUS static enum status caller_pane(struct lang_world *w, uint32_t *pane, int64_t *height, struct error *err) {
-    struct lang_caller caller = {0};
-    struct lang_target target = {0};
-    lang_target_set_caller(&target, &caller);
+STATUS static enum status caller_pane(const struct here *w, uint32_t *pane, int64_t *height, struct error *err) {
+    if (!w->has_pane) {
+        error_set(err, "it runs in no pane");
+        return status_failed;
+    }
+    struct lang_pane_id me = {w->pane};
+    struct lang_target target = pane_target(&me);
     static const enum lang_field fields[] = {lang_field_pane_id, lang_field_pane_height};
     struct lang_record *r;
-    if (query(w, &target, fields, 2, &r, err) != status_ok) return status_failed;
+    if (query(w->line, &target, fields, 2, &r, err) != status_ok) return status_failed;
     const struct lang_value *v = record_value(r, lang_field_pane_id);
     const struct lang_pane_id *p = v != nullptr ? lang_value_get_pane(v) : nullptr;
     enum status result = status_ok;
@@ -274,7 +267,7 @@ static void in_folder(struct buf *out, str dir, const char *name) {
     platform_path_join(out, dir, str_from(name));
 }
 
-STATUS static enum status split_and_wait(struct lang_world *w, uint32_t pane, int64_t height, const str *program,
+STATUS static enum status split_and_wait(struct sessions_door_line *w, uint32_t pane, int64_t height, const str *program,
                                          size_t program_count, str dir, const str *args, size_t count,
                                          const struct fzt_strings *lines, struct buf *out, struct buf *errout,
                                          int *code, struct fzterm_pane_failed *failed) {
@@ -309,33 +302,28 @@ STATUS static enum status split_and_wait(struct lang_world *w, uint32_t pane, in
 
     struct lang_pane_id at = {pane};
     struct lang_target target = pane_target(&at);
-    struct lang_size size = {0};
-    lang_size_set_cells(&size, height > 0 ? (uint32_t)height : 0);
     struct lang_program prog = {.argv = {argv, argc}, .working_directory = buf_str(&cwd)};
-    struct lang_pane_split split = {
-        .target = &target, .direction = lang_split_below, .size = &size, .program = &prog};
-    struct lang_new_pane_answer *answer = nullptr;
-    struct lang_world_error werr;
-    enum status opened = lang_world_pane_split(w, &split, &answer, &werr);
+    // Below, height rows high, on a terminal, as `pane split -l` without -N opens it.
+    struct sessions_call_split split = {
+        .target = &target, .program = &prog, .has_size = true, .cells = height > 0 ? (uint32_t)height : 0};
+    uint32_t id = 0;
+    struct sessions_call_error werr;
+    enum status opened = sessions_call_pane_split(w, &split, &id, &werr);
     ALLOC_DROP(alloc_heap(), argv, argc);
     buf_drop(&cwd);
     if (opened != status_ok) {
         failed_set(failed, "--pane: the world couldn't open the split", "the world couldn't open the split: %s",
-                   werr.text.text);
+                   werr.error.text);
         buf_drop(&path);
         return status_failed;
     }
-    uint32_t id = answer != nullptr && answer->pane != nullptr ? answer->pane->id : 0;
-    lang_free(alloc_heap(), &lang_new_pane_answer_desc, answer);
 
     // A restore brings the split back as a shell, never as this checklist, whose folder will be gone.
     struct lang_pane_id split_id = {id};
     struct lang_target split_target = pane_target(&split_id);
-    struct lang_value one = {0};
-    lang_value_set_text(&one, STR("1"));
-    struct lang_option_set shell = {
-        .target = &split_target, .name = STR("@session-set-shell"), .value = &one, .scope = lang_option_scope_pane};
-    (void)lang_world_option_set(w, &shell, &werr);
+    struct sessions_call_option_at shell = {.scope = lang_option_scope_pane, .target = &split_target};
+    str one = STR("1");
+    (void)sessions_call_option_set(w, &shell, STR("@session-set-shell"), &one, &werr);
 
     static const enum lang_field pid_field[] = {lang_field_pane_pid};
     struct lang_record *r;
@@ -392,7 +380,7 @@ enum status fzterm_run_in_pane(const str *program, size_t program_count, const s
     failed_set(failed, "--pane on an unsupported system", "--pane works on Windows only");
     return status_failed;
 #else
-    struct lang_mine mine;
+    struct here mine;
     struct error err;
     if (connect_caller(&mine, &err) != status_ok) {
         failed_set(failed, "--pane outside the world", "--pane runs fzt in a split, and the world isn't there: %s",
@@ -402,7 +390,7 @@ enum status fzterm_run_in_pane(const str *program, size_t program_count, const s
     uint32_t pane = 0;
     int64_t height = 0;
     enum status result = status_failed;
-    if (caller_pane(mine.world, &pane, &height, &err) != status_ok) {
+    if (caller_pane(&mine, &pane, &height, &err) != status_ok) {
         failed_set(failed, "--pane outside a pane",
                    "--pane runs fzt in a split, and this isn't running in a pane of the world: %s", err.text);
     } else {
@@ -411,13 +399,12 @@ enum status fzterm_run_in_pane(const str *program, size_t program_count, const s
             failed_set(failed, "--pane couldn't make its folder", "can't make the --pane folder: %s", err.text);
         } else {
             size_t rows = lines != nullptr ? lines->len : 0;
-            result = split_and_wait(mine.world, pane, fzterm_pane_height(height, rows), program, program_count,
+            result = split_and_wait(mine.line, pane, fzterm_pane_height(height, rows), program, program_count,
                                     buf_str(&dir), args, count, lines, out, errout, code, failed);
             fzterm_remove_folder(buf_str(&dir));
         }
         buf_drop(&dir);
     }
-    let_go(&mine);
     return result;
 #endif
 }
