@@ -115,7 +115,7 @@ written again as a world test.
 
 ## Build and verify
 
-C, built by [anvil/builder](https://forgejo.romaine.life/anvil/builder) with its pinned toolchain.
+C, built by [ix/builder](https://forgejo.romaine.life/ix/builder) with its pinned toolchain.
 fzt-terminal uses the world's components listed in `uses` (ix/base, ix/buildinfo, ix/decl, ix/fzt,
 ix/language, ix/logline and ix/platform, with what those use in turn) and the outside libraries on
 the world's list (ix/ix `release/outside.pin`). In an ix/ix checkout (its ix.md, §8.1), naming this

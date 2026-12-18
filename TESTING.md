@@ -1,6 +1,6 @@
 # Local testing
 
-fzt-terminal is C, built by anvil/builder. Build and test from the feature worktree as README's
+fzt-terminal is C, built by ix/builder. Build and test from the feature worktree as README's
 Build and verify says: the builder builds the program and the tests under ASan and UBSan and runs
 them. The C suite also runs LeakSanitizer and ThreadSanitizer on Linux, clang-tidy and c-checker;
 run those too before pushing. Check each command's exit code, and keep local builds and tests to
