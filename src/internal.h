@@ -34,8 +34,6 @@ str fzterm_flag_error(str text);
 // Why a file wouldn't load, without its path: the system's own words, from platform's error for
 // path.
 str fzterm_os_cause(str text, str path);
-// Rust's String::from_utf8_lossy: each maximal invalid run of bytes becomes U+FFFD, appended to out.
-void fzterm_utf8_lossy(str bytes, struct buf *out);
 // The 1-based fields that carry a row's settings (0: none).
 struct fzterm_columns {
     int64_t input;

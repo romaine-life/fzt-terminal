@@ -6,6 +6,8 @@
 // Exit codes follow fzf: 0 selected, 1 no input, 2 failed (logged), 130 cancelled.
 #include "internal.h"
 
+#include "base/utf8.h"
+
 #include <decl.h>
 #include <stdlib.h>
 #include <string.h>
@@ -226,33 +228,6 @@ str fzterm_os_cause(str text, str path) {
     return str_slice(text, 0, str_find(text, STR(" (os error")));
 }
 
-void fzterm_utf8_lossy(str bytes, struct buf *out) {
-    const unsigned char *b = (const unsigned char *)bytes.ptr;
-    size_t i = 0;
-    while (i < bytes.len) {
-        unsigned char c = b[i];
-        if (c < 0x80) {
-            buf_put_byte(out, (char)c);
-            i++;
-            continue;
-        }
-        // How many continuation bytes the lead byte wants, and the range its first one must be in.
-        size_t need = c >= 0xC2 && c <= 0xDF ? 1 : c >= 0xE0 && c <= 0xEF ? 2 : c >= 0xF0 && c <= 0xF4 ? 3 : 0;
-        unsigned char lo = c == 0xE0 ? 0xA0 : c == 0xF0 ? 0x90 : 0x80;
-        unsigned char hi = c == 0xED ? 0x9F : c == 0xF4 ? 0x8F : 0xBF;
-        size_t j = 1;
-        while (need > 0 && j <= need && i + j < bytes.len) {
-            unsigned char d = b[i + j];
-            bool fits = j == 1 ? d >= lo && d <= hi : d >= 0x80 && d <= 0xBF;
-            if (!fits) break;
-            j++;
-        }
-        if (need > 0 && j == need + 1) buf_put(out, str_slice(bytes, i, j));
-        else buf_put(out, STR("\xEF\xBF\xBD"));
-        i += j;
-    }
-}
-
 STATUS static enum status text_read(void *self, void *buffer, size_t cap, size_t *got, struct error *err) {
     (void)err;
     struct fzterm_text_reader *r = self;
@@ -275,7 +250,7 @@ enum : size_t {
 // skipped.
 static void add_line(str bytes, struct fzt_strings *lines) {
     struct buf text = FZTERM_BUF;
-    fzterm_utf8_lossy(bytes, &text);
+    utf8_lossy(&text, bytes, utf8_lossy_rust); // String::from_utf8_lossy
     str line = buf_str(&text);
     while (line.len > 0 && line.ptr[line.len - 1] == '\r') line.len--;
     if (line.len > 0) fzt_strings_push(lines, line);
