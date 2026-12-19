@@ -88,11 +88,11 @@ struct fzterm_pane_failed {
     const char *logged;
 };
 
-// Runs fzt (program, then args) in a split under the pane this fzt runs in, lines as its input
+// Runs fzt itself, typed (the app, then args), in a split under the pane this fzt runs in, lines as its input
 // (nullptr with --yaml, which the split loads from the same folder), and sets *code to its exit
 // code once the split's fzt has ended. What the split printed is appended to out and errout. On
 // failure, *failed says why (its shown text the caller's to drop).
-STATUS enum status fzterm_run_in_pane(const str *program, size_t program_count, const str *args, size_t count,
+STATUS enum status fzterm_run_in_pane(const str *args, size_t count,
                                       const struct fzt_strings *lines, struct buf *out, struct buf *errout,
                                       int *code, struct fzterm_pane_failed *failed);
 

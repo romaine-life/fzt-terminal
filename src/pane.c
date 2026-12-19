@@ -267,8 +267,8 @@ static void in_folder(struct buf *out, str dir, const char *name) {
     platform_path_join(out, dir, str_from(name));
 }
 
-STATUS static enum status split_and_wait(struct sessions_door_line *w, uint32_t pane, int64_t height, const str *program,
-                                         size_t program_count, str dir, const str *args, size_t count,
+STATUS static enum status split_and_wait(struct sessions_door_line *w, uint32_t pane, int64_t height, str dir,
+                                         const str *args, size_t count,
                                          const struct fzt_strings *lines, struct buf *out, struct buf *errout,
                                          int *code, struct fzterm_pane_failed *failed) {
     struct buf input = FZTERM_BUF;
@@ -293,17 +293,18 @@ STATUS static enum status split_and_wait(struct sessions_door_line *w, uint32_t 
 
     struct buf cwd = FZTERM_BUF;
     if (platform_current_dir(&cwd, &err) != status_ok) buf_clear(&cwd);
-    size_t argc = program_count + count + 2;
+    // fzt itself, typed, with its words: [fzt, args, --pane-io, dir], never a file (kb ix-names-concepts-not-words).
+    size_t argc = 1 + count + 2;
     str *argv = ALLOC(alloc_heap(), str, argc);
-    for (size_t i = 0; i < program_count; i++) argv[i] = program[i];
-    for (size_t i = 0; i < count; i++) argv[program_count + i] = args[i];
-    argv[program_count + count] = STR("--pane-io");
-    argv[program_count + count + 1] = dir;
+    argv[0] = STR(FZTERM_ROLE);
+    for (size_t i = 0; i < count; i++) argv[1 + i] = args[i];
+    argv[1 + count] = STR("--pane-io");
+    argv[1 + count + 1] = dir;
 
     struct lang_pane_id at = {pane};
     struct lang_target target = pane_target(&at);
     struct lang_program prog = {.argv = {argv, argc}, .working_directory = buf_str(&cwd)};
-    // Below, height rows high, on a terminal, as `pane split -l` without -N opens it.
+    // Below, height rows high, as `pane split -l` opens it.
     struct sessions_call_split split = {
         .target = &target, .program = &prog, .has_size = true, .cells = height > 0 ? (uint32_t)height : 0};
     uint32_t id = 0;
@@ -363,14 +364,12 @@ STATUS static enum status split_and_wait(struct sessions_door_line *w, uint32_t 
 
 #endif
 
-enum status fzterm_run_in_pane(const str *program, size_t program_count, const str *args, size_t count,
+enum status fzterm_run_in_pane(const str *args, size_t count,
                                const struct fzt_strings *lines, struct buf *out, struct buf *errout, int *code,
                                struct fzterm_pane_failed *failed) {
     failed->shown = FZTERM_BUF;
     failed->logged = "";
 #ifndef _WIN32
-    (void)program;
-    (void)program_count;
     (void)args;
     (void)count;
     (void)lines;
@@ -399,8 +398,7 @@ enum status fzterm_run_in_pane(const str *program, size_t program_count, const s
             failed_set(failed, "--pane couldn't make its folder", "can't make the --pane folder: %s", err.text);
         } else {
             size_t rows = lines != nullptr ? lines->len : 0;
-            result = split_and_wait(mine.line, pane, fzterm_pane_height(height, rows), program, program_count,
-                                    buf_str(&dir), args, count, lines, out, errout, code, failed);
+            result = split_and_wait(mine.line, pane, fzterm_pane_height(height, rows), buf_str(&dir), args, count, lines, out, errout, code, failed);
             fzterm_remove_folder(buf_str(&dir));
         }
         buf_drop(&dir);

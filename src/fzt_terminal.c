@@ -191,7 +191,7 @@ static int streams_fail(struct streams *s, str shown, str msg, const struct logl
 
 // ---- fzt
 
-static int run_fzt(const str *given, size_t given_count, const str *program, size_t program_count) {
+static int run_fzt(const str *given, size_t given_count) {
     struct streams s;
     streams_standard(&s);
     const str *args = given;
@@ -225,7 +225,7 @@ static int run_fzt(const str *given, size_t given_count, const str *program, siz
             fzterm_pane_args(args, count, &pane_args, &pane_count);
             struct fzterm_pane_failed failed;
             int answer = 0;
-            if (fzterm_run_in_pane(program, program_count, pane_args, pane_count, piped ? &lines : nullptr, &s.out,
+            if (fzterm_run_in_pane(pane_args, pane_count, piped ? &lines : nullptr, &s.out,
                                    &s.errout, &answer, &failed) == status_ok) {
                 code = streams_exit(&s, answer);
             } else {
@@ -250,34 +250,9 @@ static int run_fzt(const str *given, size_t given_count, const str *program, siz
 }
 
 int fzterm_run(const str *args, size_t count) {
-    struct buf exe = FZTERM_BUF;
-    struct buf file = FZTERM_BUF;
-    struct error err;
-    if (platform_current_exe(&exe, &err) != status_ok || lang_self_file(buf_str(&exe), &file, &err) != status_ok) {
-        struct buf line = FZTERM_BUF;
-        buf_format(&line, "fzt: %s\n", err.text);
-        (void)platform_stderr_write(buf_str(&line), &err);
-        buf_drop(&line);
-        buf_drop(&file);
-        buf_drop(&exe);
-        return 1;
-    }
-    str program[] = {buf_str(&file), STR(FZTERM_ROLE)};
-    int code = run_fzt(args, count, program, 2);
-    buf_drop(&file);
-    buf_drop(&exe);
-    return code;
+    return run_fzt(args, count);
 }
 
 int fzterm_main_args(const str *args, size_t count) {
-    struct buf exe = FZTERM_BUF;
-    struct error err;
-    if (platform_current_exe(&exe, &err) != status_ok) {
-        buf_clear(&exe);
-        buf_put(&exe, STR("fzt"));
-    }
-    str program[] = {buf_str(&exe)};
-    int code = run_fzt(args, count, program, 1);
-    buf_drop(&exe);
-    return code;
+    return run_fzt(args, count);
 }
