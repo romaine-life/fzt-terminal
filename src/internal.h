@@ -65,9 +65,9 @@ struct fzterm_reader fzterm_text_reader(struct fzterm_text_reader *r);
 
 // Whether an argument is --pane or -pane, with or without a value.
 bool fzterm_is_pane_flag(str a);
-// --pane-io <dir> (internal to --pane): true with the folder in *dir (borrowed from args) and the
-// other arguments in *rest (args' own strs in a new array of *rest_count, dropped with
-// fzterm_args_drop).
+// --pane-io <dir>, the words a build before split --pane's picker off with (fzterm_carry reads them once into its run,
+// FztPane): true with the folder in *dir (borrowed from args) and the other arguments in *rest (args' own strs in a new
+// array of *rest_count, dropped with fzterm_args_drop).
 bool fzterm_pane_io_arg(const str *args, size_t count, str *dir, str **rest, size_t *rest_count);
 void fzterm_args_drop(str *args, size_t count);
 // Whether --pane is among the flags (before --), and not --pane=false.

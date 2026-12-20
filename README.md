@@ -9,7 +9,7 @@ world's `fzt` role (`fzterm_run`), and fzt-automate's resident runs the same pic
 | File | What it is |
 | --- | --- |
 | `src/picker.c` | The picker: its flags (Go's flag package, through ix/decl, so usage and errors read as they always have), the rows read from a pipe, `--yaml`, `--filter` and the pick |
-| `src/fzt_terminal.c` | The `fzt` role: the picker in its own terminal, plus `--pane` and the split's side of it (`--pane-io`) |
+| `src/fzt_terminal.c` | The `fzt` role: the picker in its own terminal, plus `--pane` and the split's side of it (`FztPane`, `fzterm_typed`) |
 | `src/pane.c` | `--pane` in the world's language (ix/language) |
 | `src/faillog.c` | The failure log (ix/logline) |
 | `src/bench.c` | `fztbench`, the in-process timings |
@@ -68,7 +68,7 @@ beside it.
 
 `--pane` is for a caller with no terminal of its own, such as a Claude session's shell: fzt opens a
 split under the pane it runs in (the world finds that pane from fzt's process), runs itself there
-with the same flags plus `--pane-io <folder>`, waits for that process to end, then prints its answer
+typed (an AppRun's `FztPane`: a folder of its own and the same flags), waits for that process to end, then prints its answer
 and returns its exit code as if it had run in place. The split's height fits the list (a row a line
 plus the frame), between 8 rows and half the pane.
 

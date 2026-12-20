@@ -19,14 +19,21 @@
 
 #include <base.h>
 #include <fzt.h>
+#include <language.h>
 
 // fzt's role in the world: the name the world starts it by.
 #define FZTERM_ROLE "fzt"
 
-// The fzt role: args are the count words that follow the role's name; the exit code. fzt starts
-// itself again (--pane's split) as this build's world file with the role named, never by the name
-// this process was started by.
+// The fzt role: args are the count words that follow the role's name; the exit code. --pane's split is fzt's own run,
+// typed (FztPane), never fzt's name and words.
 int fzterm_run(const str *args, size_t count);
+// fzt started typed (an AppRun; kb ix-names-concepts-not-words): FztPane, --pane's split, the picker with the flags it
+// was given reading its input from, and writing its answer, errors and exit code to, the folder; the exit code.
+int fzterm_typed(const struct lang_app_run *run);
+// A pane a build before split --pane's picker off in by its words (args after fzt's name: the flags and
+// --pane-io <dir>; cwd unread): its run (FztPane), read once, as a new run from a; nullptr for any other words, a
+// person's, which stay words.
+struct lang_app_run *fzterm_carry(struct allocator *a, const str *args, size_t count, str cwd);
 // fzt as its own program, for this repo's tests: args follow the program's name, and --pane's split
 // starts this program's own file.
 int fzterm_main_args(const str *args, size_t count);

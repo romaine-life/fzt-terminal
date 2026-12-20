@@ -2,9 +2,9 @@
 // program with no terminal of its own, such as a Claude session's shell. fzt asks the world for a
 // split under the pane it runs in (the request's caller, which the world finds from fzt's
 // process), runs itself there with the same flags, waits for that process to end, and prints its
-// answer and returns its exit code as if it had run here. The split reads the input and writes its
-// answer, errors and exit code in a folder of its own (--pane-io). It runs no command program and
-// reads no TMUX variable.
+// answer and returns its exit code as if it had run here. The split, fzt's run typed (FztPane: its folder and the
+// flags), reads the input and writes its answer, errors and exit code in that folder of its own. It runs no command
+// program and reads no TMUX variable.
 #include "internal.h"
 
 #include <sessions/calls.h>
@@ -293,24 +293,26 @@ STATUS static enum status split_and_wait(struct sessions_door_line *w, uint32_t 
 
     struct buf cwd = FZTERM_BUF;
     if (platform_current_dir(&cwd, &err) != status_ok) buf_clear(&cwd);
-    // fzt itself, typed, with its words: [fzt, args, --pane-io, dir], never a file (kb ix-names-concepts-not-words).
-    size_t argc = 1 + count + 2;
-    str *argv = ALLOC(alloc_heap(), str, argc);
-    argv[0] = STR(FZTERM_ROLE);
-    for (size_t i = 0; i < count; i++) argv[1 + i] = args[i];
-    argv[1 + count] = STR("--pane-io");
-    argv[1 + count + 1] = dir;
-
+    // fzt's own run, typed (FztPane: the folder and the flags as given), never a name and words (kb
+    // ix-names-concepts-not-words).
+    struct lang_fzt_pane picker = {.dir = dir};
+    for (size_t i = 0; i < count; i++) lang_strs_push(alloc_heap(), &picker.flags, args[i]);
+    struct lang_app_run run = {0};
+    lang_app_run_set_fzt_pane(&run, &picker);
     struct lang_pane_id at = {pane};
     struct lang_target target = pane_target(&at);
-    struct lang_program prog = {.argv = {argv, argc}, .working_directory = buf_str(&cwd)};
+    struct lang_program prog = {.working_directory = buf_str(&cwd)};
     // Below, height rows high, as `pane split -l` opens it.
-    struct sessions_call_split split = {
-        .target = &target, .program = &prog, .has_size = true, .cells = height > 0 ? (uint32_t)height : 0};
+    struct sessions_call_split split = {.target = &target,
+                                        .program = &prog,
+                                        .run = &run,
+                                        .native = true,
+                                        .has_size = true,
+                                        .cells = height > 0 ? (uint32_t)height : 0};
     uint32_t id = 0;
     struct sessions_call_error werr;
     enum status opened = sessions_call_pane_split(w, &split, &id, &werr);
-    ALLOC_DROP(alloc_heap(), argv, argc);
+    lang_strs_drop(alloc_heap(), &picker.flags);
     buf_drop(&cwd);
     if (opened != status_ok) {
         failed_set(failed, "--pane: the world couldn't open the split", "the world couldn't open the split: %s",

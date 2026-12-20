@@ -191,24 +191,16 @@ static int streams_fail(struct streams *s, str shown, str msg, const struct logl
 
 // ---- fzt
 
-static int run_fzt(const str *given, size_t given_count) {
+// fzt with its flags: on its own standard streams, or, with a folder (pane_dir not nullptr), as --pane's split.
+static int run_fzt(const str *args, size_t count, const str *pane_dir) {
     struct streams s;
     streams_standard(&s);
-    const str *args = given;
-    size_t count = given_count;
-    str dir;
-    str *rest = nullptr;
-    size_t rest_count = 0;
     int code;
-    if (fzterm_pane_io_arg(given, given_count, &dir, &rest, &rest_count)) {
+    if (pane_dir != nullptr) {
         struct error err;
-        if (streams_pane_io(&s, dir, &err) != status_ok) {
-            code = streams_fail(&s, error_text(&err), STR("couldn't open the --pane folder"), nullptr, 0);
-            fzterm_args_drop(rest, rest_count);
-            return code;
+        if (streams_pane_io(&s, *pane_dir, &err) != status_ok) {
+            return streams_fail(&s, error_text(&err), STR("couldn't open the --pane folder"), nullptr, 0);
         }
-        args = rest;
-        count = rest_count;
     }
     if (fzterm_has_pane(args, count)) {
         struct fzt_strings lines = {0};
@@ -245,14 +237,39 @@ static int run_fzt(const str *given, size_t given_count) {
         };
         code = streams_exit(&s, fzterm_picker_main(args, count, &io));
     }
-    if (rest != nullptr) fzterm_args_drop(rest, rest_count);
     return code;
 }
 
 int fzterm_run(const str *args, size_t count) {
-    return run_fzt(args, count);
+    return run_fzt(args, count, nullptr);
+}
+
+int fzterm_typed(const struct lang_app_run *run) {
+    const struct lang_fzt_pane *pane = lang_app_run_get_fzt_pane(run);
+    if (pane == nullptr) {
+        struct error ignored;
+        (void)platform_stderr_write(STR("fzt: started typed as another app's run\n"), &ignored);
+        return 2;
+    }
+    return run_fzt(pane->flags.items, pane->flags.len, &pane->dir);
+}
+
+struct lang_app_run *fzterm_carry(struct allocator *a, const str *args, size_t count, str cwd) {
+    (void)cwd;
+    str dir;
+    str *rest = nullptr;
+    size_t rest_count = 0;
+    if (!fzterm_pane_io_arg(args, count, &dir, &rest, &rest_count)) {
+        return nullptr;
+    }
+    struct lang_fzt_pane pane = {.dir = dir, .flags = {rest, rest_count}};
+    struct lang_app_run run = {0};
+    lang_app_run_set_fzt_pane(&run, &pane);
+    struct lang_app_run *carried = lang_copy(a, &lang_app_run_desc, &run);
+    fzterm_args_drop(rest, rest_count);
+    return carried;
 }
 
 int fzterm_main_args(const str *args, size_t count) {
-    return run_fzt(args, count);
+    return run_fzt(args, count, nullptr);
 }
