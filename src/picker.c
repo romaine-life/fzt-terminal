@@ -6,6 +6,7 @@
 // Exit codes follow fzf: 0 selected, 1 no input, 2 failed (logged), 130 cancelled.
 #include "internal.h"
 
+#include <base/codec.h>
 #include "base/utf8.h"
 
 #include <decl.h>
@@ -294,31 +295,13 @@ enum status fzterm_read_lines(const struct fzterm_reader *in, bool terminal, str
     return result;
 }
 
-// Rust's str::parse::<i64>: an optional sign, then decimal digits, in range.
-static bool parse_i64(str s, int64_t *out) {
-    size_t i = 0;
-    bool negative = false;
-    if (s.len > 0 && (s.ptr[0] == '+' || s.ptr[0] == '-')) negative = s.ptr[i++] == '-';
-    if (i >= s.len) return false;
-    uint64_t n = 0;
-    uint64_t limit = negative ? (uint64_t)INT64_MAX + 1 : (uint64_t)INT64_MAX;
-    for (; i < s.len; i++) {
-        if (s.ptr[i] < '0' || s.ptr[i] > '9') return false;
-        uint64_t d = (uint64_t)(s.ptr[i] - '0');
-        if (n > (limit - d) / 10) return false;
-        n = n * 10 + d;
-    }
-    *out = negative ? (n == (uint64_t)INT64_MAX + 1 ? INT64_MIN : -(int64_t)n) : (int64_t)n;
-    return true;
-}
-
 // Comma-separated numbers; one that isn't a number is left out.
 static void parse_int_list(str s, struct fzt_ints *out) {
     if (s.len == 0) return;
     for (;;) {
         size_t comma = str_find(s, STR(","));
         int64_t n;
-        if (parse_i64(fzt_trim_space(str_slice(s, 0, comma)), &n)) *FZT_PUSH(out) = n;
+        if (decimal_parse_i64(fzt_trim_space(str_slice(s, 0, comma)), &n)) *FZT_PUSH(out) = n;
         if (comma == s.len) break;
         s = str_slice(s, comma + 1, SIZE_MAX);
     }
