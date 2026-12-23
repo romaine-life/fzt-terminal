@@ -9,6 +9,8 @@
 // passes or fails nothing: timings vary with the machine's load, so a threshold would be a flaky
 // test.
 #include "internal.h"
+#include "platform/core.h"
+#include "platform/tty.h"
 
 #include <decl.h>
 #include <stdlib.h>

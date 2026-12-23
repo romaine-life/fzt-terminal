@@ -7,6 +7,7 @@
 // until the world hands every role its log path (kb world-owns-every-log); a caller names another
 // with fzterm_log_use (the tests' throwaway file, where the Rust read FZT_LOG).
 #include "internal.h"
+#include "platform/file.h"
 
 static struct logline_logger fail_log;
 static bool fail_log_named;

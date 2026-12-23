@@ -10,7 +10,7 @@
 #include <buildinfo.h>
 #include <fzt.h>
 #include <logline.h>
-#include <platform.h>
+#include <platform/thread.h>
 
 #include "fzt_terminal.h"
 
