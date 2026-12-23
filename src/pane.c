@@ -6,6 +6,9 @@
 // flags), reads the input and writes its answer, errors and exit code in that folder of its own. It runs no command
 // program and reads no TMUX variable.
 #include "internal.h"
+#include "platform/core.h"
+#include "platform/process.h"
+#include "platform/reactor.h"
 
 #include <sessions/calls.h>
 #include <sessions/door.h>

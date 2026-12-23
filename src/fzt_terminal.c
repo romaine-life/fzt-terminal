@@ -6,6 +6,10 @@
 //
 // Exit codes follow fzf: 0 selected, 1 no input, 2 failed (logged), 130 cancelled.
 #include "internal.h"
+#include "platform/file.h"
+#include "platform/process.h"
+#include "platform/reactor.h"
+#include "platform/tty.h"
 
 #include <language.h>
 

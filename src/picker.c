@@ -8,6 +8,7 @@
 
 #include <base/codec.h>
 #include "base/utf8.h"
+#include "platform/file.h"
 
 #include <decl.h>
 #include <stdlib.h>
