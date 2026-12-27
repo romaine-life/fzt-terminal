@@ -118,13 +118,13 @@ written again as a world test.
 C, built by [ix/builder](https://forgejo.romaine.life/ix/builder) with its pinned toolchain.
 fzt-terminal uses the world's components listed in `uses` (ix/base, ix/buildinfo, ix/decl, ix/fzt,
 ix/language, ix/logline and ix/platform, with what those use in turn) and the outside libraries on
-the world's list (ix/ix `release/outside.pin`). In an ix/ix checkout (its ix.md, §8.1), naming this
-one's folder:
+the world's list (ix/ix `release/outside.pin`).
+From a pushed branch (a session in ix has its `build` tool):
 
-    bootstrap test ix/fzt-terminal=<this checkout>
+    genesis part ix/fzt-terminal:<branch>
 
 That builds the program (`out/debug/bin/ix.fzt-terminal`) and the tests under ASan and UBSan, and
-runs them. Keep local builds to four cores (`-j 4`). TESTING.md has the tests and the manual checks.
+runs them. TESTING.md has the tests and the manual checks.
 
 ## How it ships
 
