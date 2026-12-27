@@ -30,36 +30,6 @@ static str *args_new(size_t count) { return ALLOC(alloc_heap(), str, count > 0 ?
 
 void fzterm_args_drop(str *args, size_t count) { ALLOC_DROP(alloc_heap(), args, count > 0 ? count : 1); }
 
-// args without the count words from at on.
-static void args_without(const str *args, size_t count, size_t at, size_t cut, str **rest, size_t *rest_count) {
-    *rest_count = count - cut;
-    *rest = args_new(*rest_count);
-    size_t n = 0;
-    for (size_t i = 0; i < count; i++) {
-        if (i < at || i >= at + cut) (*rest)[n++] = args[i];
-    }
-}
-
-bool fzterm_pane_io_arg(const str *args, size_t count, str *dir, str **rest, size_t *rest_count) {
-    static const str names[] = {{"--pane-io", 9}, {"-pane-io", 8}};
-    for (size_t i = 0; i < count; i++) {
-        if (str_eq(args[i], STR("--"))) break;
-        for (size_t k = 0; k < 2; k++) {
-            if (str_eq(args[i], names[k]) && i + 1 < count) {
-                *dir = args[i + 1];
-                args_without(args, count, i, 2, rest, rest_count);
-                return true;
-            }
-            if (str_starts_with(args[i], names[k]) && args[i].len > names[k].len && args[i].ptr[names[k].len] == '=') {
-                *dir = str_slice(args[i], names[k].len + 1, SIZE_MAX);
-                args_without(args, count, i, 1, rest, rest_count);
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
 bool fzterm_has_pane(const str *args, size_t count) {
     for (size_t i = 0; i < count && !str_eq(args[i], STR("--")); i++) {
         if (fzterm_is_pane_flag(args[i]) && !str_ends_with(args[i], STR("=false"))) return true;

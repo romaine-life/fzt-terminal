@@ -258,22 +258,6 @@ int fzterm_typed(const struct lang_app_run *run) {
     return run_fzt(pane->flags.items, pane->flags.len, &pane->dir);
 }
 
-struct lang_app_run *fzterm_carry(struct allocator *a, const str *args, size_t count, str cwd) {
-    (void)cwd;
-    str dir;
-    str *rest = nullptr;
-    size_t rest_count = 0;
-    if (!fzterm_pane_io_arg(args, count, &dir, &rest, &rest_count)) {
-        return nullptr;
-    }
-    struct lang_fzt_pane pane = {.dir = dir, .flags = {rest, rest_count}};
-    struct lang_app_run run = {0};
-    lang_app_run_set_fzt_pane(&run, &pane);
-    struct lang_app_run *carried = lang_copy(a, &lang_app_run_desc, &run);
-    fzterm_args_drop(rest, rest_count);
-    return carried;
-}
-
 int fzterm_main_args(const str *args, size_t count) {
     return run_fzt(args, count, nullptr);
 }
